@@ -92,6 +92,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -1602,10 +1603,30 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     private boolean hasCompletedServiceVisitToday() {
         return memberObject != null
                 && MotherMentorDailyVisitUtils.hasCompletedServiceVisitToday(
-                        VisitUtils.getVisitsOnly(
-                                memberObject.getBaseEntityId(),
-                                Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES),
-                        getVisitAvailabilityDate());
+                        currentMotherServiceVisits(), getVisitAvailabilityDate());
+    }
+
+    private List<Visit> currentMotherServiceVisits() {
+        List<Visit> visits = VisitUtils.getVisitsOnly(
+                memberObject.getBaseEntityId(), Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+        if (!visits.isEmpty()) {
+            MotherMentorMotherVisitDao.Context enrollment = motherServiceContext();
+            visits.removeIf(visit -> isEarlierMotherServiceVisit(visit, enrollment));
+        }
+        return visits;
+    }
+
+    private MotherMentorMotherVisitDao.Context motherServiceContext() {
+        return MotherMentorMotherVisitDao.getContext(
+                ChwApplication.getInstance().getRepository().getReadableDatabase(),
+                memberObject.getBaseEntityId());
+    }
+
+    private static boolean isEarlierMotherServiceVisit(
+            Visit visit, MotherMentorMotherVisitDao.Context enrollment) {
+        if (visit == null || enrollment.getEnrollmentId().isEmpty()) return false;
+        String event = TextUtils.isEmpty(visit.getJson()) ? visit.getPreProcessedJson() : visit.getJson();
+        return !MotherMentorMotherVisitDao.belongsToEnrollment(enrollment, event);
     }
 
     private boolean hasCompletedFollowUpVisitToday() {
@@ -1646,7 +1667,13 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                             memberObject.getBaseEntityId(), getFollowUpType().getEventType());
             return isEarlierIitVisit(latest) ? null : latest;
         }
-        return super.getServiceVisit();
+        Visit latest = super.getServiceVisit();
+        if (latest == null || !isEarlierMotherServiceVisit(latest, motherServiceContext())) {
+            return latest;
+        }
+        return currentMotherServiceVisits().stream()
+                .max(Comparator.comparing(Visit::getDate, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElse(null);
     }
 
     private boolean isEarlierIitVisit(Visit visit) {
@@ -1710,6 +1737,8 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     void completeSavedMotherVisit(Visit visit) {
         if (manualVisitCompletionInProgress || isPartnerFollowUpClosed() || isServiceCardClosed()
                 || isEarlierIitVisit(visit)) return;
+        if (!isFollowUpProfile() && memberObject != null
+                && isEarlierMotherServiceVisit(visit, motherServiceContext())) return;
         manualVisitCompletionInProgress = true;
         if (manualProcessVisit != null) manualProcessVisit.setEnabled(false);
         try {

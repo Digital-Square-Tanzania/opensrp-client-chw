@@ -21,6 +21,7 @@ import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.annotation.LooperMode;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
+import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
 import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.util.DBConstants;
@@ -54,6 +55,39 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
             assertFalse(recordButton(recreated).isEnabled());
             recreated.openRecordClientVisit();
             assertEquals(null, Shadows.shadowOf(recreated).getNextStartedActivityForResult());
+        }
+    }
+
+    @Test
+    public void reopenedMotherCardStartsANewVisitWhileEarlierVisitRemainsReadOnly() throws Exception {
+        String clientId = "test-client-id";
+        Visit oldVisit = completedServiceVisit();
+        oldVisit.setBaseEntityId(clientId);
+        JSONObject json = new JSONObject(oldVisit.getJson());
+        json.getJSONArray("obs").put(new JSONObject()
+                .put("fieldCode", DBConstants.KEY.MAMA_ENROLLMENT_ID)
+                .put("values", new JSONArray().put("first-enrollment")));
+        oldVisit.setJson(json.toString());
+        MotherMentorMotherVisitDao.Context current = new MotherMentorMotherVisitDao.Context(
+                "new-enrollment", "", "pregnant", "", "", "", System.currentTimeMillis());
+        try (MockedStatic<MotherMentorLibrary> library = persistedVisits(oldVisit);
+                MockedStatic<MotherMentorMotherVisitDao> episodes = Mockito.mockStatic(
+                        MotherMentorMotherVisitDao.class, Mockito.CALLS_REAL_METHODS)) {
+            episodes.when(() -> MotherMentorMotherVisitDao.getContext(Mockito.any(), Mockito.eq(clientId)))
+                    .thenReturn(current);
+            MotherMentorProfileActivity reopened = serviceProfile();
+            reopened.setupButtons();
+            assertEquals(View.VISIBLE, recordButton(reopened).getVisibility());
+            assertTrue("The old enrollment's completed visit must not block the new card",
+                    recordButton(reopened).isEnabled());
+            reopened.openRecordClientVisit();
+            Intent launch = Shadows.shadowOf(reopened).getNextStartedActivityForResult().intent;
+            assertEquals(MotherMentorVisitActivity.class.getName(), launch.getComponent().getClassName());
+            assertFalse(launch.getBooleanExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, true));
+
+            MotherMentorMedicalHistoryActivityFlv history = new MotherMentorMedicalHistoryActivityFlv();
+            assertTrue(ReflectionHelpers.callInstanceMethod(history, "isEarlierMotherEnrollment",
+                    ReflectionHelpers.ClassParameter.from(Visit.class, oldVisit)));
         }
     }
 
