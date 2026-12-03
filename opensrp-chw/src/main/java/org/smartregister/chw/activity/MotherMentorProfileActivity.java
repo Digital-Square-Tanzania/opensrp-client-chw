@@ -61,6 +61,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorChildEidFollowUpVisit
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidProfileUi;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorIitState;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
@@ -1433,9 +1434,10 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         TextView closureValue = closure.findViewById(R.id.iit_summary_closure_value);
         String reason = MotherMentorIitText.reason(this, state.getStatus());
         String closedDate = displayDate(parseDate(state.getClosedDate()));
-        closureValue.setText(closedDate.isEmpty() ? reason
+        String summary = closedDate.isEmpty() ? reason
                 : getString(org.smartregister.chw.mothermentor.R.string.mothermentor_iit_closed_banner,
-                        reason, closedDate));
+                        reason, closedDate);
+        closureValue.setText(MotherMentorFollowUpArea.appendTo(this, summary, state.getMovedArea()));
     }
 
     protected MotherMentorPartnerClosure loadPartnerClosure() {
@@ -1471,10 +1473,11 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         }
         if (partnerClosureBanner != null) {
             partnerClosureBanner.setVisibility(View.VISIBLE);
-            partnerClosureBanner.setText(getString(
+            String summary = getString(
                     org.smartregister.chw.mothermentor.R.string.mothermentor_partner_closed_banner,
                     MotherMentorPartnerClosureText.reason(this, closure.getClosureReason()),
-                    displayDate(parseDate(closure.getClosedDate()))));
+                    displayDate(parseDate(closure.getClosedDate())));
+            partnerClosureBanner.setText(MotherMentorFollowUpArea.appendTo(this, summary, closure.getMovedArea()));
         }
     }
 
