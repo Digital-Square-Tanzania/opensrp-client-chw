@@ -115,7 +115,12 @@ public class FamilyOtherMemberProfileActivity extends CoreFamilyOtherMemberProfi
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
-        AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
+            AllClientsUtils.addHouseholdLocationInfo(this, menu, baseEntityId);
+        } else {
+            AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        }
         try {
             int count = headedFamilies != null ? headedFamilies.size() : 0;
 

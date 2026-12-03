@@ -15,6 +15,8 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 
+import androidx.appcompat.app.AlertDialog;
+
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.smartregister.chw.R;
@@ -37,6 +39,7 @@ import org.smartregister.chw.activity.IccmProfileActivity;
 import org.smartregister.chw.activity.KvpPrEPProfileActivity;
 import org.smartregister.chw.activity.MalariaProfileActivity;
 import org.smartregister.chw.activity.MotherMentorProfileActivity;
+import org.smartregister.chw.activity.MotherMentorRegisterActivity;
 import org.smartregister.chw.activity.PncMemberProfileActivity;
 import org.smartregister.chw.activity.SbcMemberProfileActivity;
 import org.smartregister.chw.activity.TbLeprosyProfileActivity;
@@ -51,12 +54,14 @@ import org.smartregister.chw.core.application.CoreChwApplication;
 import org.smartregister.chw.core.dao.AncDao;
 import org.smartregister.chw.core.utils.CoreChildUtils;
 import org.smartregister.chw.core.utils.CoreConstants;
+import org.smartregister.chw.dao.FamilyDao;
 import org.smartregister.chw.harmreduction.dao.HarmReductionDao;
 import org.smartregister.chw.hiv.dao.HivDao;
 import org.smartregister.chw.hivst.dao.HivstDao;
 import org.smartregister.chw.hps.dao.HpsDao;
 import org.smartregister.chw.kvp.dao.KvpDao;
 import org.smartregister.chw.malaria.dao.IccmDao;
+import org.smartregister.chw.model.FamilyDetailsModel;
 import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.sbc.dao.SbcDao;
@@ -80,6 +85,7 @@ import java.util.List;
 import java.util.Objects;
 
 public class AllClientsUtils {
+    private static final String MAMA_KINARA_ROLE = "PE_MAMA_KINARA";
 
     public static void goToChildProfile(Activity activity, CommonPersonObjectClient patient, Bundle bundle) {
         String dobString = getDuration(Utils.getValue(patient.getColumnmaps(), DBConstants.KEY.DOB, false));
@@ -280,9 +286,7 @@ public class AllClientsUtils {
         if (removeMember != null) removeMember.setVisible(true);
 
         // Get shared preferences once
-        AllSharedPreferences allSharedPreferences = org.smartregister.util.Utils.getAllSharedPreferences();
-        SharedPreferences preferences = allSharedPreferences.getPreferences();
-        String teamRoleIdentifier = preferences != null ? preferences.getString(TEAM_ROLE_IDENTIFIER, "") : "";
+        String teamRoleIdentifier = getTeamRoleIdentifier();
 
         // Helper methods for commonly repeated logic
         int age = getPersonAge(commonPersonObject);
@@ -320,6 +324,52 @@ public class AllClientsUtils {
         }
 
         updateMotherMentorEnrollmentItems(menu, baseEntityId, gender, age);
+    }
+
+    private static String getTeamRoleIdentifier() {
+        AllSharedPreferences allSharedPreferences = org.smartregister.util.Utils.getAllSharedPreferences();
+        SharedPreferences preferences = allSharedPreferences.getPreferences();
+        return preferences != null ? preferences.getString(TEAM_ROLE_IDENTIFIER, "") : "";
+    }
+
+    public static boolean isMamaKinaraUser() {
+        return MAMA_KINARA_ROLE.equals(getTeamRoleIdentifier());
+    }
+
+    public static boolean restrictProfileMenuForMamaKinara(Menu menu) {
+        if (!isMamaKinaraUser()) return false;
+        for (int i = 0; i < menu.size(); i++) {
+            MenuItem item = menu.getItem(i);
+            switch (item.getItemId()) {
+                case R.id.action_registration:
+                case R.id.action_location_info:
+                case R.id.action_remove_member:
+                case R.id.action_view_households:
+                case R.id.action_mother_mentor_enrollment:
+                case R.id.action_mother_mentor_enroll_iit:
+                case R.id.action_mothermentor_direct_child_eid:
+                    break;
+                default:
+                    item.setVisible(false);
+            }
+        }
+        setMenuItemVisibility(menu, R.id.action_location_info, true);
+        return true;
+    }
+
+    public static void addHouseholdLocationInfo(Activity activity, Menu menu, String clientId) {
+        addMenuItemIfMissing(menu, R.id.action_location_info, R.string.location_info, true)
+                .setOnMenuItemClickListener(item -> {
+                    FamilyDetailsModel family = StringUtils.isBlank(clientId)
+                            ? null : FamilyDao.getFamilyDetail(clientId);
+                    String village = family == null ? "" : family.getVillageTown();
+                    new AlertDialog.Builder(activity)
+                            .setTitle(R.string.location_info)
+                            .setMessage(StringUtils.defaultIfBlank(village, activity.getString(R.string.not_provided)))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                    return true;
+                });
     }
 
     private static void updateIccmMenu(Menu menu, String baseEntityId, FamilyOtherMemberProfileActivity.Flavor flavor) {
@@ -438,6 +488,26 @@ public class AllClientsUtils {
         updateMotherMentorEnrollmentItems(menu, client.entityId(), gender, getPersonAge(client));
     }
 
+    public static void updateOlderChildMotherMentorEnrollmentItems(
+            Activity activity, Menu menu, CommonPersonObjectClient client, String familyId) {
+        if (client == null) return;
+        String clientId = client.entityId();
+        String gender = Utils.getValue(client.getColumnmaps(), DBConstants.KEY.GENDER, false);
+        int age = getPersonAge(client);
+        MenuItem pmtct = addMenuItemIfMissing(
+                menu, R.id.action_mother_mentor_enrollment, R.string.mother_mentor_enrollment, false);
+        pmtct.setOnMenuItemClickListener(item -> {
+            MotherMentorRegisterActivity.startRegistration(activity, clientId, familyId, gender, age);
+            return true;
+        });
+        updateMotherMentorEnrollmentItems(menu, clientId, gender, age);
+        menu.findItem(R.id.action_mother_mentor_enroll_iit).setOnMenuItemClickListener(item -> {
+            MotherMentorRegisterActivity.startRegistration(activity, clientId, familyId, gender, age,
+                    org.smartregister.chw.mothermentor.util.Constants.FORMS.MOTHERMENTOR_ENROLL_IIT);
+            return true;
+        });
+    }
+
     private static void updateMotherMentorEnrollmentItems(
             Menu menu, String clientId, String gender, int age) {
         boolean eligible = canOfferMotherMentorEnrollment(gender, age);
@@ -460,13 +530,14 @@ public class AllClientsUtils {
         tbLeprosyMenu.setVisible(showItem);
     }
 
-    private static void addMenuItemIfMissing(Menu menu, int itemId, int titleRes, boolean visible) {
+    private static MenuItem addMenuItemIfMissing(Menu menu, int itemId, int titleRes, boolean visible) {
         MenuItem item = menu.findItem(itemId);
         if (item == null) {
             item = menu.add(Menu.NONE, itemId, Menu.NONE, titleRes);
             item.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         }
         item.setVisible(visible);
+        return item;
     }
 
     public static void setMenuItemVisibility(Menu menu, int itemId, boolean visible) {

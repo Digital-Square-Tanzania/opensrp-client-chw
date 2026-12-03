@@ -208,7 +208,13 @@ public class MotherMentorChildEidRepository {
     }
 
     public boolean canEnrollDirectChild(String childId) {
-        return findDirectChild(childId) != null;
+        return canEnrollDirectChild(childId, false);
+    }
+
+    public boolean canEnrollDirectChild(String childId, boolean useChildEnrollmentAgeLimit) {
+        Person child = findDirectChild(childId);
+        return child != null && (!useChildEnrollmentAgeLimit || MotherMentorChildEidFormUtils.isEligibleChild(
+                child.values.get(DBConstants.KEY.DOB), child.values.get(DBConstants.KEY.DOB_UNKNOWN)));
     }
 
     private Person findDirectChild(String childId) {

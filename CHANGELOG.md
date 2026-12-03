@@ -1,5 +1,9 @@
 # Changelog
 
+## Mama Kinara client enrollment menus
+
+- For the Mama Kinara role, show only eligible PMTCT, Mama IIT and direct Mtoto EID enrollment actions on client profiles. Keep the registration, location and deceased profile actions, and apply the 19-month limit to direct Mtoto EID in these menus. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
+
 ## PMTCT enrollment wording
 
 - Show “PMTCT Services Enrolment” in English and “Usajili wa huduma za PMTCT” in Kiswahili on member menus and the enrollment wizard. Use a single PMTCT action in the household member menu. [CHW #1271](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1271)
