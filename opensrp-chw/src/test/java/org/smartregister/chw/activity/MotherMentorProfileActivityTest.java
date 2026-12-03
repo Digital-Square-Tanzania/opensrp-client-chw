@@ -22,6 +22,7 @@ import org.robolectric.Shadows;
 import org.robolectric.util.ReflectionHelpers;
 import org.robolectric.annotation.LooperMode;
 import org.smartregister.chw.BaseUnitTest;
+import org.smartregister.chw.R;
 import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
@@ -30,10 +31,10 @@ import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureRepository;
+import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRepository;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 
-import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
@@ -97,11 +98,25 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
             assertEquals(MotherMentorVisitActivity.class.getName(), launch.getComponent().getClassName());
             assertFalse(launch.getBooleanExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, true));
 
+            assertPreviousVisitIsReadOnly(reopened, oldVisit);
+        }
+    }
+
+    private void assertPreviousVisitIsReadOnly(MotherMentorProfileActivity profile, Visit oldVisit) {
+        org.smartregister.chw.anc.domain.Visit historyVisit = new org.smartregister.chw.anc.domain.Visit();
+        historyVisit.setBaseEntityId(CLIENT);
+        historyVisit.setVisitType(oldVisit.getVisitType());
+        historyVisit.setJson(oldVisit.getJson());
+        historyVisit.setDate(oldVisit.getDate());
+        historyVisit.setProcessed(true);
+        historyVisit.setVisitDetails(Collections.emptyMap());
+        try (MockedStatic<MotherMentorMotherClosureRepository> closure =
+                Mockito.mockStatic(MotherMentorMotherClosureRepository.class)) {
             MotherMentorMedicalHistoryActivityFlv history = new MotherMentorMedicalHistoryActivityFlv();
-            Method earlierEnrollment = MotherMentorMedicalHistoryActivityFlv.class
-                    .getDeclaredMethod("isEarlierMotherEnrollment", Visit.class);
-            earlierEnrollment.setAccessible(true);
-            assertTrue((Boolean) earlierEnrollment.invoke(history, oldVisit));
+            View view = history.bindViews(profile);
+            history.processViewData(Collections.singletonList(historyVisit), profile);
+            View edit = view.findViewById(R.id.textview_edit);
+            assertEquals(View.GONE, edit.getVisibility());
         }
     }
 
