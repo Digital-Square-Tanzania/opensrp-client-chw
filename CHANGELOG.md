@@ -1,5 +1,10 @@
 # Changelog
 
+## Mother Mentor Todo batch
+
+- Show the saved moved area in Visit History and on closed Mama IIT, Mtoto EID and Mwenzi records, with the existing facility values retained. [CHW #1273](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1273)
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-71-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the transitive Mother Mentor batch update. [UCSW-414](https://multica.ai/ucs-workspace/issues/UCSW-414)
+
 ## Mama Kinara client enrollment menus
 
 - For the Mama Kinara role, show only eligible PMTCT, Mama IIT and direct Mtoto EID enrollment actions on client profiles. Keep the registration, location and deceased profile actions, and apply the 19-month limit to direct Mtoto EID in these menus. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
@@ -10,7 +15,7 @@
 
 ## Mother Mentor enrollment guard
 
-- Hide enrollment actions while the corresponding Mama Kinara or Mama IIT episode is open. Decline stale form submissions and keep earlier closed visits available in History after re-enrollment. Use Core `2.2.0-MOTHER-MENTOR-ALPHA-70-UCSW-416-ENROLLMENT-GUARD-MOH-SNAPSHOT` for the transitive library update. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Hide enrollment actions while the corresponding Mama Kinara or Mama IIT episode is open. Decline stale form submissions and keep earlier closed visits available in History after re-enrollment. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
 
 ## Mama Kadi feeding history
 
