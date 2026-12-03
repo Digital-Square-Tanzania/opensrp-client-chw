@@ -12,6 +12,8 @@ import android.widget.TextView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.mockito.MockedStatic;
@@ -31,6 +33,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureR
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.mothermentor.repository.VisitRepository;
 
+import java.lang.reflect.Method;
 import java.text.SimpleDateFormat;
 import java.util.Collections;
 import java.util.Date;
@@ -40,6 +43,27 @@ import java.util.concurrent.TimeUnit;
 
 /** Guards against routing the localized follow-up button by its displayed text. */
 public class MotherMentorProfileActivityTest extends BaseUnitTest {
+    private static final String CLIENT = "test-client-id";
+    private static final String FIRST_EPISODE = "first-enrollment";
+    private MockedStatic<MotherMentorMotherVisitDao> episodes;
+
+    @Before
+    public void setUpEpisodeLookup() {
+        episodes = Mockito.mockStatic(MotherMentorMotherVisitDao.class, Mockito.CALLS_REAL_METHODS);
+        setActiveEpisode(FIRST_EPISODE);
+    }
+
+    @After
+    public void restoreEpisodeLookup() {
+        episodes.close();
+    }
+
+    private void setActiveEpisode(String id) {
+        MotherMentorMotherVisitDao.Context current = new MotherMentorMotherVisitDao.Context(
+                id, "", "pregnant", "", "", "", System.currentTimeMillis());
+        episodes.when(() -> MotherMentorMotherVisitDao.getContext(Mockito.any(), Mockito.eq(CLIENT)))
+                .thenReturn(current);
+    }
 
     @Test
     public void completedServiceDisablesButtonAndRecreatedProfileCannotStartDuplicate()
@@ -60,21 +84,9 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
 
     @Test
     public void reopenedMotherCardStartsANewVisitWhileEarlierVisitRemainsReadOnly() throws Exception {
-        String clientId = "test-client-id";
         Visit oldVisit = completedServiceVisit();
-        oldVisit.setBaseEntityId(clientId);
-        JSONObject json = new JSONObject(oldVisit.getJson());
-        json.getJSONArray("obs").put(new JSONObject()
-                .put("fieldCode", DBConstants.KEY.MAMA_ENROLLMENT_ID)
-                .put("values", new JSONArray().put("first-enrollment")));
-        oldVisit.setJson(json.toString());
-        MotherMentorMotherVisitDao.Context current = new MotherMentorMotherVisitDao.Context(
-                "new-enrollment", "", "pregnant", "", "", "", System.currentTimeMillis());
-        try (MockedStatic<MotherMentorLibrary> library = persistedVisits(oldVisit);
-                MockedStatic<MotherMentorMotherVisitDao> episodes = Mockito.mockStatic(
-                        MotherMentorMotherVisitDao.class, Mockito.CALLS_REAL_METHODS)) {
-            episodes.when(() -> MotherMentorMotherVisitDao.getContext(Mockito.any(), Mockito.eq(clientId)))
-                    .thenReturn(current);
+        setActiveEpisode("new-enrollment");
+        try (MockedStatic<MotherMentorLibrary> library = persistedVisits(oldVisit)) {
             MotherMentorProfileActivity reopened = serviceProfile();
             reopened.setupButtons();
             assertEquals(View.VISIBLE, recordButton(reopened).getVisibility());
@@ -86,8 +98,10 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
             assertFalse(launch.getBooleanExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, true));
 
             MotherMentorMedicalHistoryActivityFlv history = new MotherMentorMedicalHistoryActivityFlv();
-            assertTrue(ReflectionHelpers.callInstanceMethod(history, "isEarlierMotherEnrollment",
-                    ReflectionHelpers.ClassParameter.from(Visit.class, oldVisit)));
+            Method earlierEnrollment = MotherMentorMedicalHistoryActivityFlv.class
+                    .getDeclaredMethod("isEarlierMotherEnrollment", Visit.class);
+            earlierEnrollment.setAccessible(true);
+            assertTrue((Boolean) earlierEnrollment.invoke(history, oldVisit));
         }
     }
 
@@ -231,6 +245,7 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
     private Visit completedServiceVisit() throws Exception {
         JSONArray observations = new JSONArray();
         String[] fields = {
+            DBConstants.KEY.MAMA_ENROLLMENT_ID, FIRST_EPISODE,
             DBConstants.KEY.ATTENDANCE_TYPE, "repeat",
             DBConstants.KEY.FOLLOW_UP_STATUS, "not_found",
             DBConstants.KEY.MAMA_NOT_FOUND_REASON, "moved_area",
@@ -245,6 +260,7 @@ public class MotherMentorProfileActivityTest extends BaseUnitTest {
                             .put("values", new JSONArray().put(fields[i + 1])));
         }
         Visit visit = new Visit();
+        visit.setBaseEntityId(CLIENT);
         visit.setVisitType(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
         visit.setProcessed(true);
         visit.setDate(new Date());
