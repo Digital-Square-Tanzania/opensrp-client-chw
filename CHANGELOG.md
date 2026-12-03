@@ -1,5 +1,10 @@
 # Changelog
 
+## Mama Kadi feeding history
+
+- Verify that visit history shows each child's saved feeding answers in English
+  and Kiswahili. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+
 ## Mother Mentor Batch 2 publication preparation
 
 - Read Mapbox download credentials from local Gradle properties. Remove the tracked assignment from this release lineage. [UCSW-201](https://multica.ai/ucs-workspace/issues/UCSW-201)
