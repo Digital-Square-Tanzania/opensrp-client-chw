@@ -1,5 +1,9 @@
 # Changelog
 
+## Mother Mentor enrollment guard
+
+- Hide enrollment actions while the corresponding Mama Kinara or Mama IIT episode is open. Decline stale form submissions and keep earlier closed visits available in History after re-enrollment. Use Core `2.2.0-MOTHER-MENTOR-ALPHA-70-UCSW-416-ENROLLMENT-GUARD-MOH-SNAPSHOT` for the transitive library update. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+
 ## Mama Kadi feeding history
 
 - Verify that visit history shows each child's saved feeding answers in English

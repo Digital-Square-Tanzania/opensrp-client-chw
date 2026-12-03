@@ -106,6 +106,7 @@ public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfile
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
         MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(this, menu, baseEntityId);
         return prepared;
     }

@@ -319,10 +319,7 @@ public class AllClientsUtils {
             updateDefaultMenu(menu, baseEntityId, commonPersonObject, flavor, gender, age, isFemaleOfReproductiveAge);
         }
 
-        boolean offerMotherMentorEnrollment = canOfferMotherMentorEnrollment(gender, age);
-        setMenuItemVisibility(menu, R.id.action_mother_mentor_enrollment, offerMotherMentorEnrollment);
-        addMenuItemIfMissing(menu, R.id.action_mother_mentor_enroll_iit,
-                R.string.mother_mentor_enroll_iit, offerMotherMentorEnrollment);
+        updateMotherMentorEnrollmentItems(menu, baseEntityId, gender, age);
     }
 
     private static void updateIccmMenu(Menu menu, String baseEntityId, FamilyOtherMemberProfileActivity.Flavor flavor) {
@@ -433,6 +430,23 @@ public class AllClientsUtils {
     public static boolean canOfferMotherMentorEnrollment(String gender, int age) {
         return ChwApplication.getApplicationFlavor().hasMotherMentor()
                 && "Female".equalsIgnoreCase(gender) && age >= 10;
+    }
+
+    public static void updateMotherMentorEnrollmentItems(Menu menu, CommonPersonObjectClient client) {
+        if (client == null) return;
+        String gender = Utils.getValue(client.getColumnmaps(), DBConstants.KEY.GENDER, false);
+        updateMotherMentorEnrollmentItems(menu, client.entityId(), gender, getPersonAge(client));
+    }
+
+    private static void updateMotherMentorEnrollmentItems(
+            Menu menu, String clientId, String gender, int age) {
+        boolean eligible = canOfferMotherMentorEnrollment(gender, age);
+        boolean offerPmtct = eligible && !MotherMentorDao.isRegisteredForMotherMentor(clientId);
+        setMenuItemVisibility(menu, R.id.action_mother_mentor_enrollment, offerPmtct);
+        setMenuItemVisibility(menu, R.id.action_mother_mentor_registration, offerPmtct);
+        addMenuItemIfMissing(menu, R.id.action_mother_mentor_enroll_iit,
+                R.string.mother_mentor_enroll_iit,
+                eligible && !MotherMentorDao.isRegisteredForMotherMentorIit(clientId));
     }
 
     public static void addTbLeprosyMenuItem(Menu menu, String baseEntityId) {

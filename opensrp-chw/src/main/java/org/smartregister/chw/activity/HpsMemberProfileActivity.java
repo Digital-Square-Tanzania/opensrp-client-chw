@@ -349,7 +349,7 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
         menu.findItem(R.id.action_mother_mentor_enrollment)
                 .setVisible(canEnrollInMotherMentor());
         menu.findItem(R.id.action_mother_mentor_enroll_iit)
-                .setVisible(canAccessMotherMentorServices());
+                .setVisible(canEnrollInMotherMentorIit());
         menu.findItem(R.id.action_location_info).setVisible(true);
         if (ChwApplication.getApplicationFlavor().hasHIV()) {
             menu.findItem(R.id.action_cbhs_registration).setVisible(true);
@@ -446,6 +446,11 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
                 && !MotherMentorDao.isRegisteredForMotherMentor(memberObject.getBaseEntityId());
     }
 
+    private boolean canEnrollInMotherMentorIit() {
+        return canAccessMotherMentorServices()
+                && !MotherMentorDao.isRegisteredForMotherMentorIit(memberObject.getBaseEntityId());
+    }
+
     private String getMotherMentorFamilyBaseEntityId() {
         String familyBaseEntityId = memberObject.getFamilyBaseEntityId();
         if (StringUtils.isBlank(familyBaseEntityId)) {
@@ -495,7 +500,7 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
             }
             return true;
         } else if (i == R.id.action_mother_mentor_enroll_iit) {
-            if (canAccessMotherMentorServices()) {
+            if (canEnrollInMotherMentorIit()) {
                 MotherMentorRegisterActivity.startRegistration(
                         this,
                         memberObject.getBaseEntityId(),

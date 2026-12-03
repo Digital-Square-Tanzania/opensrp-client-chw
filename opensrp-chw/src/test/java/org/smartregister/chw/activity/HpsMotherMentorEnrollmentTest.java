@@ -166,6 +166,19 @@ public class HpsMotherMentorEnrollmentTest {
     }
 
     @Test
+    public void openIitHidesIitOptionAndRefusesAStaleClick() {
+        MenuItem staleItem = iitEnrollment(menu());
+        motherMentor.when(() -> MotherMentorDao.isRegisteredForMotherMentorIit(CLIENT_ID))
+                .thenReturn(true);
+
+        MenuBuilder current = menu();
+        assertFalse(iitEnrollment(current).isVisible());
+        assertTrue(enrollment(current).isVisible());
+        activity.onOptionsItemSelected(staleItem);
+        verify(activity, never()).startActivity(any(Intent.class));
+    }
+
+    @Test
     public void hpsProfileKeepsPartnerAndChildEnrollmentUnavailable() {
         MenuBuilder menu = menu();
 

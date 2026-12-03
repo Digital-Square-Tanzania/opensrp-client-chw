@@ -33,6 +33,11 @@ public class MotherMentorMotherEnrollmentProcessingTest extends BaseUnitTest {
     }
 
     @Test
+    public void pmtctWizardEncounterRebuildsAfterItsGenericProjection() throws Exception {
+        assertProjection(Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM, "mother");
+    }
+
+    @Test
     public void childAndHouseholdEnrollmentsRebuildTheirLinkedMothers() throws Exception {
         assertProjection(Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_CHILD_EID, "child");
         assertProjection(Constants.EVENT_TYPE.MAMA_KINARA_HOUSEHOLD_ENROLMENT, "household");
@@ -86,7 +91,8 @@ public class MotherMentorMotherEnrollmentProcessingTest extends BaseUnitTest {
                     .thenAnswer(call -> { assertTrue(projected.get()); return null; });
             processor.processEvents(classification, null, null, eventClient, event, eventType);
             assertTrue(projected.get());
-            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(eventType)) {
+            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(eventType)
+                    || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(eventType)) {
                 delivery.verify(() -> MotherMentorMotherDeliveryRepository.rebuild(any(), eq("simulated-client")));
                 childClinical.verify(() -> MotherMentorMotherChildRepository.rebuild(any(), eq("simulated-client")));
             } else if ("child".equals(expected)) {

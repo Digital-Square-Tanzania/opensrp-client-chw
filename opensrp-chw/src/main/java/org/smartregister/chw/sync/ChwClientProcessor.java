@@ -147,6 +147,7 @@ public class ChwClientProcessor extends CoreClientProcessor {
             String baseEntityID = eventClient.getEvent().getBaseEntityId();
             switch (eventType) {
                 case org.smartregister.chw.mothermentor.util.Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT:
+                case org.smartregister.chw.mothermentor.util.Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM:
                     org.smartregister.chw.mothermentor.repository.MotherMentorMotherDeliveryRepository.rebuild(
                             ChwApplication.getInstance().getRepository().getWritableDatabase(), baseEntityID);
                     org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository.rebuild(

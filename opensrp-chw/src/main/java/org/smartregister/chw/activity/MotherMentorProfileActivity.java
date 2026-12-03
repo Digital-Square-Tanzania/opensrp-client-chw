@@ -1156,8 +1156,10 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
 
     private void updateDeceasedMenuItems(Menu menu) {
         boolean unavailable = isClientDeceased() || isServiceCardClosed();
-        for (int itemId : new int[] {R.id.action_mothermentor_enroll_iit,
-                R.id.action_mothermentor_enroll_partner, R.id.action_mothermentor_enroll_child_eid}) {
+        MenuItem iit = menu.findItem(R.id.action_mothermentor_enroll_iit);
+        if (iit != null) iit.setVisible(!unavailable && canEnrollInMotherMentorIit());
+        for (int itemId : new int[] {R.id.action_mothermentor_enroll_partner,
+                R.id.action_mothermentor_enroll_child_eid}) {
             MenuItem item = menu.findItem(itemId);
             if (item != null && unavailable) item.setVisible(false);
         }
@@ -1167,6 +1169,11 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                     && !TextUtils.equals(memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())
                     && !hasRecordedDeath() && !isServiceCardClosed());
         }
+    }
+
+    private boolean canEnrollInMotherMentorIit() {
+        return memberObject != null
+                && !MotherMentorDao.isRegisteredForMotherMentorIit(memberObject.getBaseEntityId());
     }
 
     @Override
@@ -1183,7 +1190,7 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
             return true;
         }
         if (itemId == R.id.action_mothermentor_enroll_iit) {
-            if (!isFollowUpProfile()) {
+            if (!isFollowUpProfile() && canEnrollInMotherMentorIit()) {
                 startSecondaryEnrollment(FORM_MOTHERMENTOR_ENROLL_IIT);
             }
             return true;
