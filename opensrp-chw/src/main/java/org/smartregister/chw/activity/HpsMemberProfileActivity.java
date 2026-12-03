@@ -438,6 +438,7 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
         } catch (Exception e) {
             Timber.e(e);
         }
+        AllClientsUtils.restrictProfileMenuForMamaKinara(menu);
         return true;
     }
 
