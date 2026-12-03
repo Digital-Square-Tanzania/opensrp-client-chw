@@ -443,7 +443,6 @@ public class AllClientsUtils {
         boolean eligible = canOfferMotherMentorEnrollment(gender, age);
         boolean offerPmtct = eligible && !MotherMentorDao.isRegisteredForMotherMentor(clientId);
         setMenuItemVisibility(menu, R.id.action_mother_mentor_enrollment, offerPmtct);
-        setMenuItemVisibility(menu, R.id.action_mother_mentor_registration, offerPmtct);
         addMenuItemIfMissing(menu, R.id.action_mother_mentor_enroll_iit,
                 R.string.mother_mentor_enroll_iit,
                 eligible && !MotherMentorDao.isRegisteredForMotherMentorIit(clientId));
@@ -459,14 +458,6 @@ public class AllClientsUtils {
         boolean showItem = ChwApplication.getApplicationFlavor().hasTbLeprosy()
                 && !TbLeprosyDao.isRegisteredForTbLeprosy(baseEntityId);
         tbLeprosyMenu.setVisible(showItem);
-    }
-
-    public static void addMotherMentorMenuItem(Menu menu, CommonPersonObjectClient client) {
-        String gender = Utils.getValue(client.getColumnmaps(), DBConstants.KEY.GENDER, false);
-        boolean visible = canOfferMotherMentorEnrollment(gender, getPersonAge(client))
-                && !MotherMentorDao.isRegisteredForMotherMentor(client.entityId());
-        addMenuItemIfMissing(menu, R.id.action_mother_mentor_registration,
-                R.string.mother_mentor_registration, visible);
     }
 
     private static void addMenuItemIfMissing(Menu menu, int itemId, int titleRes, boolean visible) {

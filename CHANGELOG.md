@@ -1,5 +1,9 @@
 # Changelog
 
+## PMTCT enrollment wording
+
+- Show “PMTCT Services Enrolment” in English and “Usajili wa huduma za PMTCT” in Kiswahili on member menus and the enrollment wizard. Use a single PMTCT action in the household member menu. [CHW #1271](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1271)
+
 ## Mother Mentor enrollment guard
 
 - Hide enrollment actions while the corresponding Mama Kinara or Mama IIT episode is open. Decline stale form submissions and keep earlier closed visits available in History after re-enrollment. Use Core `2.2.0-MOTHER-MENTOR-ALPHA-70-UCSW-416-ENROLLMENT-GUARD-MOH-SNAPSHOT` for the transitive library update. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)

@@ -270,13 +270,13 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
 
     @Override
     public void startFormActivity(JSONObject jsonForm) {
-        if (EVENT_MOTHER_MENTOR_ENROLL_PARTNER.equals(jsonForm.optString(Constants.ENCOUNTER_TYPE))
+        String encounterType = jsonForm.optString(Constants.ENCOUNTER_TYPE);
+        if (EVENT_MOTHER_MENTOR_ENROLL_PARTNER.equals(encounterType)
                 && !canEnrollPartner(jsonForm.optString(DBConstants.KEY.ENTITY_ID))) {
             displayToast(getString(R.string.mothermentor_partner_enrollment_unavailable));
             return;
         }
-        if (EVENT_MOTHER_MENTOR_ENROLL_CHILD_EID.equals(
-                        jsonForm.optString(Constants.ENCOUNTER_TYPE))
+        if (EVENT_MOTHER_MENTOR_ENROLL_CHILD_EID.equals(encounterType)
                 && !canEnrollChild(jsonForm.optString(DBConstants.KEY.ENTITY_ID))) {
             displayToast(getString(R.string.mothermentor_child_eid_enrollment_unavailable));
             return;
@@ -291,8 +291,7 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
                                 org.smartregister.chw.kvp.util.Constants.ACTIVITY_PAYLOAD.AGE, -1);
 
         try {
-            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(
-                    jsonForm.optString(Constants.ENCOUNTER_TYPE))) {
+            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(encounterType)) {
 
                 JSONObject global = jsonForm.getJSONObject("global");
 
@@ -307,8 +306,10 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
 
         Intent intent = MotherMentorFormWizardUtils.getFormIntent(this, jsonForm);
         Form formConfig = getFormConfig();
-        if (Constants.EVENT_TYPE.MOTHER_MENTOR_MOBILIZATION.equals(
-                jsonForm.optString(Constants.ENCOUNTER_TYPE))) {
+        if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(encounterType)
+                || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(encounterType)) {
+            formConfig.setName(getString(R.string.mother_mentor_enrollment));
+        } else if (Constants.EVENT_TYPE.MOTHER_MENTOR_MOBILIZATION.equals(encounterType)) {
             // Let the community activity form supply its localized toolbar title.
             formConfig.setName(null);
         }

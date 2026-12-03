@@ -1,13 +1,17 @@
 package org.smartregister.chw.util;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import android.app.Application;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.view.ContextThemeWrapper;
 import android.view.MenuInflater;
 
 import androidx.appcompat.view.menu.MenuBuilder;
@@ -19,17 +23,23 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.R;
+import org.smartregister.chw.activity.AllClientsMemberProfileActivity;
+import org.smartregister.chw.activity.FamilyOtherMemberProfileActivity;
 import org.smartregister.chw.application.ChwApplication;
+import org.smartregister.chw.core.activity.CoreFamilyOtherMemberProfileActivity;
 import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.family.util.DBConstants;
 import org.smartregister.repository.AllSharedPreferences;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @RunWith(RobolectricTestRunner.class)
@@ -106,13 +116,12 @@ public class MotherMentorEnrollmentMenuTest {
         CommonPersonObjectClient client = client("Female", "1990-11-24");
         String clientId = client.entityId();
         enrollments.when(() -> MotherMentorDao.isRegisteredForMotherMentor(clientId)).thenReturn(true);
-        MenuBuilder allClients = menu(client);
-        MenuBuilder allHouseholds = menu(client);
-        AllClientsUtils.addMotherMentorMenuItem(allHouseholds, client);
+        Context context = localizedContext(Locale.ENGLISH);
+        MenuBuilder allClients = profileMenu(AllClientsMemberProfileActivity.class, client, context);
+        MenuBuilder allHouseholds = profileMenu(FamilyOtherMemberProfileActivity.class, client, context);
 
         assertActions(allClients, false, true);
         assertActions(allHouseholds, false, true);
-        assertFalse(allHouseholds.findItem(R.id.action_mother_mentor_registration).isVisible());
 
         enrollments.when(() -> MotherMentorDao.isRegisteredForMotherMentorIit(clientId)).thenReturn(true);
         enrollments.when(() -> MotherMentorDao.isRegisteredForMotherMentor(clientId)).thenReturn(false);
@@ -121,7 +130,46 @@ public class MotherMentorEnrollmentMenuTest {
 
         assertActions(allClients, true, false);
         assertActions(allHouseholds, true, false);
-        assertTrue(allHouseholds.findItem(R.id.action_mother_mentor_registration).isVisible());
+    }
+
+    @Test
+    public void bothProfileRoutesShowTheEnglishPmtctEnrollmentLabel() {
+        assertProfileTitles(Locale.ENGLISH, "PMTCT Services Enrolment");
+    }
+
+    @Test
+    public void bothProfileRoutesShowTheKiswahiliPmtctEnrollmentLabel() {
+        assertProfileTitles(new Locale("sw"), "Usajili wa huduma za PMTCT");
+    }
+
+    private void assertProfileTitles(Locale locale, String expected) {
+        CommonPersonObjectClient client = client("Female", "1990-11-24");
+        Context context = localizedContext(locale);
+        MenuBuilder allClients = profileMenu(AllClientsMemberProfileActivity.class, client, context);
+        MenuBuilder allHouseholds = profileMenu(FamilyOtherMemberProfileActivity.class, client, context);
+
+        for (MenuBuilder menu : new MenuBuilder[] {allClients, allHouseholds}) {
+            assertActions(menu, true, true);
+            assertEquals(expected, menu.findItem(R.id.action_mother_mentor_enrollment).getTitle().toString());
+            assertNull(menu.findItem(R.id.action_mother_mentor_registration));
+        }
+    }
+
+    private MenuBuilder profileMenu(Class<? extends CoreFamilyOtherMemberProfileActivity> type,
+            CommonPersonObjectClient client, Context context) {
+        CoreFamilyOtherMemberProfileActivity activity = spy(Robolectric.buildActivity(type).get());
+        ReflectionHelpers.setField(activity, "commonPersonObject", client);
+        doReturn(new MenuInflater(context)).when(activity).getMenuInflater();
+        MenuBuilder menu = new MenuBuilder(context);
+        activity.onCreateOptionsMenu(menu);
+        return menu;
+    }
+
+    private Context localizedContext(Locale locale) {
+        Application application = RuntimeEnvironment.getApplication();
+        Configuration configuration = new Configuration(application.getResources().getConfiguration());
+        configuration.setLocale(locale);
+        return new ContextThemeWrapper(application.createConfigurationContext(configuration), R.style.Theme_AppCompat);
     }
 
     private void assertActions(String gender, String dob, boolean expected) {

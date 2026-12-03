@@ -116,7 +116,6 @@ public class FamilyOtherMemberProfileActivity extends CoreFamilyOtherMemberProfi
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
         AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
-        AllClientsUtils.addMotherMentorMenuItem(menu, commonPersonObject);
         try {
             int count = headedFamilies != null ? headedFamilies.size() : 0;
 
