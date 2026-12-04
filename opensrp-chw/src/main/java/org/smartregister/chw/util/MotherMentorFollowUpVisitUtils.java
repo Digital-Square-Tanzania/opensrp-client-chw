@@ -55,7 +55,7 @@ public final class MotherMentorFollowUpVisitUtils {
     public static List<Visit> getHistory(String baseEntityId, MotherMentorFollowUpType type) {
         List<Visit> history = getVisits(baseEntityId, type);
         if (type == MotherMentorFollowUpType.CHILD_EID) {
-            history.addAll(MotherMentorChildEidResultEvent.unlinkedArtHistory(
+            history.addAll(MotherMentorChildEidResultEvent.unlinkedResultHistory(
                     ChwApplication.getInstance().getRepository().getReadableDatabase(),
                     baseEntityId, LocalDate.now()));
         }

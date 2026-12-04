@@ -68,7 +68,7 @@ public class MotherMentorMamaResultsUiTest {
                         Mockito.mockStatic(MotherMentorChildEidResultEvent.class)) {
             applications.when(CoreChwApplication::getInstance).thenReturn(application);
             visits.when(() -> VisitUtils.getVisitsOnly(child, type.getEventType())).thenReturn(Collections.emptyList());
-            results.when(() -> MotherMentorChildEidResultEvent.unlinkedArtHistory(database, child, LocalDate.now()))
+            results.when(() -> MotherMentorChildEidResultEvent.unlinkedResultHistory(database, child, LocalDate.now()))
                     .thenReturn(Collections.emptyList(), Collections.singletonList(new Visit()));
             assertEquals(Integer.valueOf(0),
                     ReflectionHelpers.<Integer>callInstanceMethod(profile, "getMotherMentorVisitHistoryCount"));

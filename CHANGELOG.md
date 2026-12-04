@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Show the standalone Negative result and both dates in a closed Child EID
+  profile's Visit History. Build Afya Jamii Beta.16 (code 76), using Core's
+  `2.2.0-MOTHER-MENTOR-ALPHA-81-UCSW-429-BETA16-MOH-SNAPSHOT`.
+  [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
+
 - Show the saved sample date, result date, outcome and ART answer in
   standalone Child EID History. Build Afya Jamii Beta.15 (code 75) with the
   same Core and Mother Mentor dependencies as Beta.14.

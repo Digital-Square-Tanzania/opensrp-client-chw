@@ -376,19 +376,32 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
     @Test
     @Config(qualifiers = "en")
     public void savedStandaloneChildResultRendersInEnglishWithoutAnEarlierVisit() throws Exception {
-        assertSavedStandaloneChildResult("Positive", "No", "Yes", "Negative");
+        assertSavedStandaloneChildResult(false, "Positive", "No", "Yes", "Negative");
     }
 
     @Test
     @Config(qualifiers = "sw")
     public void savedStandaloneChildResultRendersInKiswahiliWithoutAnEarlierVisit() throws Exception {
-        assertSavedStandaloneChildResult("Chanya", "Hapana", "Ndiyo", "Hasi");
+        assertSavedStandaloneChildResult(false, "Chanya", "Hapana", "Ndiyo", "Hasi");
     }
 
-    private void assertSavedStandaloneChildResult(String positive, String no, String yes, String negative)
-            throws Exception {
-        LocalDate sampleDay = LocalDate.now().minusDays(2);
-        LocalDate resultDay = sampleDay.plusDays(1);
+    @Test
+    @Config(qualifiers = "en")
+    public void savedStandaloneNegativeChildResultRendersInEnglishAfterClosure() throws Exception {
+        assertSavedStandaloneChildResult(true, "Positive", "No", "Yes", "Negative");
+    }
+
+    @Test
+    @Config(qualifiers = "sw")
+    public void savedStandaloneNegativeChildResultRendersInKiswahiliAfterClosure() throws Exception {
+        assertSavedStandaloneChildResult(true, "Chanya", "Hapana", "Ndiyo", "Hasi");
+    }
+
+    private void assertSavedStandaloneChildResult(boolean negativeScreening, String positive, String no, String yes,
+            String negative) throws Exception {
+        LocalDate resultDay = LocalDate.now().minusDays(1);
+        LocalDate sampleDay = resultDay.minusDays(negativeScreening ? 11 : 1);
+        LocalDate otherSampleDay = resultDay.minusDays(2);
         String childId = "standalone-child";
         String otherChildId = "another-child";
         Activity activity = activity();
@@ -438,8 +451,21 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             }).when(offlineQueue).addEvent(anyString(), any(JSONObject.class));
 
             enrollChildWithPendingSample(data, childId, sampleDay);
-            enrollChildWithPendingSample(data, otherChildId, sampleDay);
-            saveStandaloneResult(db, childId, resultDay, "no", "");
+            enrollChildWithPendingSample(data, otherChildId, otherSampleDay);
+            if (negativeScreening) {
+                assertEquals(0, childProfileHistoryCount(childId));
+                MotherMentorChildEidResultEvent.PendingSample pending = MotherMentorChildEidResultEvent.pending(db, childId);
+                assertNotNull(pending);
+                assertEquals(sampleDay, pending.getSampleDate());
+                assertTrue(MotherMentorChildEidResultEvent.save(db, pending,
+                        Map.of(DBConstants.KEY.MTOTO_RECEIVED_RESULT, "negative"), resultDay));
+                assertFalse(MotherMentorChildEidResultEvent.save(db, pending,
+                        Map.of(DBConstants.KEY.MTOTO_RECEIVED_RESULT, "negative"), resultDay));
+                assertEquals("Standalone Negative should enable History on the closed profile",
+                        1, childProfileHistoryCount(childId));
+            } else {
+                saveStandaloneResult(db, childId, resultDay, "no", "");
+            }
             saveStandaloneResult(db, otherChildId, resultDay, "yes", "negative");
             Mockito.verify(offlineQueue).addEvent(Mockito.eq(childId), any(JSONObject.class));
             Mockito.verify(offlineQueue).addEvent(Mockito.eq(otherChildId), any(JSONObject.class));
@@ -447,8 +473,18 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             MotherMentorChildEidRepository.rebuild(db, childId);
             MotherMentorChildEidRepository.State state = MotherMentorChildEidRepository.getState(db, childId, null);
             assertEquals(0, state.getVisitCount());
-            assertEquals("awaiting_confirm", state.getPendingSample().getState());
-            assertEquals(sampleDay, state.getPendingSample().getSampleDate());
+            if (negativeScreening) {
+                assertTrue(state.isClosed());
+                assertEquals("tested_negative", state.getClosedStatus());
+                assertNull(state.getPendingSample());
+                try (Cursor visits = data.rawQuery("SELECT visit_id FROM visits WHERE base_entity_id = ?",
+                        new String[] {childId})) {
+                    assertEquals(0, visits.getCount());
+                }
+            } else {
+                assertEquals("awaiting_confirm", state.getPendingSample().getState());
+                assertEquals(sampleDay, state.getPendingSample().getSampleDate());
+            }
 
             MotherMentorMedicalHistoryInteractor interactor =
                     new MotherMentorMedicalHistoryInteractor(MotherMentorFollowUpType.CHILD_EID);
@@ -460,13 +496,15 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             assertEquals(1, history.size());
             assertEquals(childId, history.get(0).getBaseEntityId());
             assertEquals(MotherMentorChildEidResultEvent.EVENT_TYPE, history.get(0).getVisitType());
-            try (Cursor details = data.rawQuery(
-                    "SELECT created_at, updated_at FROM visit_details WHERE visit_id = ? AND visit_key = ?",
-                    new String[] {history.get(0).getVisitId(), DBConstants.KEY.MTOTO_PENDING_TEST_DATE})) {
-                assertTrue(details.moveToFirst());
-                assertTrue(details.isNull(0));
-                assertTrue(details.isNull(1));
-                assertEquals(1, details.getCount());
+            if (!negativeScreening) {
+                try (Cursor details = data.rawQuery(
+                        "SELECT created_at, updated_at FROM visit_details WHERE visit_id = ? AND visit_key = ?",
+                        new String[] {history.get(0).getVisitId(), DBConstants.KEY.MTOTO_PENDING_TEST_DATE})) {
+                    assertTrue(details.moveToFirst());
+                    assertTrue(details.isNull(0));
+                    assertTrue(details.isNull(1));
+                    assertEquals(1, details.getCount());
+                }
             }
 
             LinearLayout cards = renderHistory(activity,
@@ -476,9 +514,14 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             View card = cards.getChildAt(0);
             assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, sampleDay.toString("dd-MM-yyyy"));
             assertVisibleHistoryValue(card, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, resultDay.toString("dd-MM-yyyy"));
-            assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_RECEIVED_RESULT, positive);
-            assertVisibleHistoryValue(card, DBConstants.KEY.CHILD_ART_STARTED, no);
-            assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, no);
+            assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_RECEIVED_RESULT, negativeScreening ? negative : positive);
+            if (negativeScreening) {
+                assertNull(card.findViewWithTag(DBConstants.KEY.CHILD_ART_STARTED));
+                assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE));
+            } else {
+                assertVisibleHistoryValue(card, DBConstants.KEY.CHILD_ART_STARTED, no);
+                assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, no);
+            }
             assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT));
             assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
             assertNull(card.findViewWithTag(DBConstants.KEY.VISIT_NUMBER));
@@ -492,10 +535,21 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
                     new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, otherChildId),
                     otherHistory.toArray(new Visit[0]));
             View otherCard = otherCards.getChildAt(otherCards.getChildCount() - 1);
+            assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, otherSampleDay.toString("dd-MM-yyyy"));
             assertVisibleHistoryValue(otherCard, DBConstants.KEY.CHILD_ART_STARTED, yes);
             assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, yes);
             assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT, negative);
         }
+    }
+
+    private int childProfileHistoryCount(String childId) {
+        Intent intent = new Intent().putExtra(MotherMentorProfileActivity.EXTRA_FOLLOW_UP_PROFILE, true)
+                .putExtra(MotherMentorFollowUpType.EXTRA_FOLLOW_UP_TYPE, MotherMentorFollowUpType.CHILD_EID.getValue());
+        MotherMentorProfileActivity profile = Robolectric.buildActivity(MotherMentorProfileActivity.class, intent).get();
+        MemberObject member = Mockito.mock(MemberObject.class);
+        Mockito.when(member.getBaseEntityId()).thenReturn(childId);
+        ReflectionHelpers.setField(profile, "memberObject", member);
+        return ReflectionHelpers.<Integer>callInstanceMethod(profile, "getMotherMentorVisitHistoryCount");
     }
 
     private static net.zetetic.database.sqlcipher.SQLiteDatabase historyDatabase(SQLiteDatabase data) {
