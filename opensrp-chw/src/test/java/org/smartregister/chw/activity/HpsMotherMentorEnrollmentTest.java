@@ -105,7 +105,7 @@ public class HpsMotherMentorEnrollmentTest {
         MenuItem enrollment = enrollment(menu());
 
         assertTrue(enrollment.isVisible());
-        assertEquals("Mother Mentor Enrollment", enrollment.getTitle().toString());
+        assertEquals("PMTCT Services Enrolment", enrollment.getTitle().toString());
     }
 
     @Test
@@ -114,7 +114,7 @@ public class HpsMotherMentorEnrollmentTest {
         MenuItem enrollment = enrollment(menu());
 
         assertTrue(enrollment.isVisible());
-        assertEquals("Usajili kwenye huduma za Mama Kinara", enrollment.getTitle().toString());
+        assertEquals("Usajili wa huduma za PMTCT", enrollment.getTitle().toString());
     }
 
     @Test
@@ -163,6 +163,19 @@ public class HpsMotherMentorEnrollmentTest {
                 .thenReturn(true);
 
         assertFalse(enrollment(menu()).isVisible());
+    }
+
+    @Test
+    public void openIitHidesIitOptionAndRefusesAStaleClick() {
+        MenuItem staleItem = iitEnrollment(menu());
+        motherMentor.when(() -> MotherMentorDao.isRegisteredForMotherMentorIit(CLIENT_ID))
+                .thenReturn(true);
+
+        MenuBuilder current = menu();
+        assertFalse(iitEnrollment(current).isVisible());
+        assertTrue(enrollment(current).isVisible());
+        activity.onOptionsItemSelected(staleItem);
+        verify(activity, never()).startActivity(any(Intent.class));
     }
 
     @Test

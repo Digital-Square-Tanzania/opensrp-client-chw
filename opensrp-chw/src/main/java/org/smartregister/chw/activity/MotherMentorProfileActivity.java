@@ -61,6 +61,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorChildEidFollowUpVisit
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidProfileUi;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpArea;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorIitState;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherClosure;
@@ -91,6 +92,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -1156,8 +1158,10 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
 
     private void updateDeceasedMenuItems(Menu menu) {
         boolean unavailable = isClientDeceased() || isServiceCardClosed();
-        for (int itemId : new int[] {R.id.action_mothermentor_enroll_iit,
-                R.id.action_mothermentor_enroll_partner, R.id.action_mothermentor_enroll_child_eid}) {
+        MenuItem iit = menu.findItem(R.id.action_mothermentor_enroll_iit);
+        if (iit != null) iit.setVisible(!unavailable && canEnrollInMotherMentorIit());
+        for (int itemId : new int[] {R.id.action_mothermentor_enroll_partner,
+                R.id.action_mothermentor_enroll_child_eid}) {
             MenuItem item = menu.findItem(itemId);
             if (item != null && unavailable) item.setVisible(false);
         }
@@ -1167,6 +1171,11 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                     && !TextUtils.equals(memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())
                     && !hasRecordedDeath() && !isServiceCardClosed());
         }
+    }
+
+    private boolean canEnrollInMotherMentorIit() {
+        return memberObject != null
+                && !MotherMentorDao.isRegisteredForMotherMentorIit(memberObject.getBaseEntityId());
     }
 
     @Override
@@ -1183,7 +1192,7 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
             return true;
         }
         if (itemId == R.id.action_mothermentor_enroll_iit) {
-            if (!isFollowUpProfile()) {
+            if (!isFollowUpProfile() && canEnrollInMotherMentorIit()) {
                 startSecondaryEnrollment(FORM_MOTHERMENTOR_ENROLL_IIT);
             }
             return true;
@@ -1426,9 +1435,10 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         TextView closureValue = closure.findViewById(R.id.iit_summary_closure_value);
         String reason = MotherMentorIitText.reason(this, state.getStatus());
         String closedDate = displayDate(parseDate(state.getClosedDate()));
-        closureValue.setText(closedDate.isEmpty() ? reason
+        String summary = closedDate.isEmpty() ? reason
                 : getString(org.smartregister.chw.mothermentor.R.string.mothermentor_iit_closed_banner,
-                        reason, closedDate));
+                        reason, closedDate);
+        closureValue.setText(MotherMentorFollowUpArea.appendTo(this, summary, state.getMovedArea()));
     }
 
     protected MotherMentorPartnerClosure loadPartnerClosure() {
@@ -1464,10 +1474,11 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         }
         if (partnerClosureBanner != null) {
             partnerClosureBanner.setVisibility(View.VISIBLE);
-            partnerClosureBanner.setText(getString(
+            String summary = getString(
                     org.smartregister.chw.mothermentor.R.string.mothermentor_partner_closed_banner,
                     MotherMentorPartnerClosureText.reason(this, closure.getClosureReason()),
-                    displayDate(parseDate(closure.getClosedDate()))));
+                    displayDate(parseDate(closure.getClosedDate())));
+            partnerClosureBanner.setText(MotherMentorFollowUpArea.appendTo(this, summary, closure.getMovedArea()));
         }
     }
 
@@ -1592,10 +1603,30 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     private boolean hasCompletedServiceVisitToday() {
         return memberObject != null
                 && MotherMentorDailyVisitUtils.hasCompletedServiceVisitToday(
-                        VisitUtils.getVisitsOnly(
-                                memberObject.getBaseEntityId(),
-                                Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES),
-                        getVisitAvailabilityDate());
+                        currentMotherServiceVisits(), getVisitAvailabilityDate());
+    }
+
+    private List<Visit> currentMotherServiceVisits() {
+        List<Visit> visits = VisitUtils.getVisitsOnly(
+                memberObject.getBaseEntityId(), Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+        if (!visits.isEmpty()) {
+            MotherMentorMotherVisitDao.Context enrollment = motherServiceContext();
+            visits.removeIf(visit -> isEarlierMotherServiceVisit(visit, enrollment));
+        }
+        return visits;
+    }
+
+    private MotherMentorMotherVisitDao.Context motherServiceContext() {
+        return MotherMentorMotherVisitDao.getContext(
+                ChwApplication.getInstance().getRepository().getReadableDatabase(),
+                memberObject.getBaseEntityId());
+    }
+
+    private static boolean isEarlierMotherServiceVisit(
+            Visit visit, MotherMentorMotherVisitDao.Context enrollment) {
+        if (visit == null || enrollment.getEnrollmentId().isEmpty()) return false;
+        String event = TextUtils.isEmpty(visit.getJson()) ? visit.getPreProcessedJson() : visit.getJson();
+        return !MotherMentorMotherVisitDao.belongsToEnrollment(enrollment, event);
     }
 
     private boolean hasCompletedFollowUpVisitToday() {
@@ -1636,7 +1667,13 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                             memberObject.getBaseEntityId(), getFollowUpType().getEventType());
             return isEarlierIitVisit(latest) ? null : latest;
         }
-        return super.getServiceVisit();
+        Visit latest = super.getServiceVisit();
+        if (latest == null || !isEarlierMotherServiceVisit(latest, motherServiceContext())) {
+            return latest;
+        }
+        return currentMotherServiceVisits().stream()
+                .max(Comparator.comparing(Visit::getDate, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .orElse(null);
     }
 
     private boolean isEarlierIitVisit(Visit visit) {
@@ -1700,6 +1737,8 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     void completeSavedMotherVisit(Visit visit) {
         if (manualVisitCompletionInProgress || isPartnerFollowUpClosed() || isServiceCardClosed()
                 || isEarlierIitVisit(visit)) return;
+        if (!isFollowUpProfile() && memberObject != null
+                && isEarlierMotherServiceVisit(visit, motherServiceContext())) return;
         manualVisitCompletionInProgress = true;
         if (manualProcessVisit != null) manualProcessVisit.setEnabled(false);
         try {

@@ -19,17 +19,20 @@ import androidx.appcompat.app.AlertDialog;
 import org.joda.time.LocalDate;
 import org.junit.Test;
 import org.robolectric.Robolectric;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.R;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidLabels;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorIitState;
 import org.smartregister.chw.mothermentor.util.MotherMentorIitText;
 import org.smartregister.chw.util.MotherMentorPartnerClosureText;
+import org.smartregister.util.LangUtils;
 
 import java.util.Date;
 import java.util.Locale;
@@ -57,6 +60,36 @@ public class MotherMentorIitClosureUiTest extends BaseUnitTest {
                 .getButton(AlertDialog.BUTTON_POSITIVE).performClick();
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(1, activity.submissions);
+    }
+
+    @Test
+    public void movedAreaRequiresConsentForIitAndChildEidInBothLocales() {
+        for (String locale : new String[] {"en", "sw"}) {
+            RuntimeEnvironment.setQualifiers(locale);
+            LangUtils.saveLanguage(RuntimeEnvironment.getApplication(), locale);
+            for (MotherMentorFollowUpType type : new MotherMentorFollowUpType[] {
+                    MotherMentorFollowUpType.MOTHER_IIT, MotherMentorFollowUpType.CHILD_EID}) {
+                ConfirmationActivity activity = activity(MotherMentorIitState.MOVED_AREA);
+                activity.type = type;
+                activity.submitVisit();
+                AlertDialog dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
+                assertTrue(dialog.isShowing());
+                assertEquals("sw".equals(locale) ? "Ghairi" : "Cancel",
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).getText().toString());
+                assertEquals(0, activity.submissions);
+
+                dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(0, activity.submissions);
+                assertTrue(activity.submitEnabled());
+
+                activity.submitVisit();
+                ((AlertDialog) ShadowAlertDialog.getLatestDialog())
+                        .getButton(AlertDialog.BUTTON_POSITIVE).performClick();
+                Shadows.shadowOf(Looper.getMainLooper()).idle();
+                assertEquals(1, activity.submissions);
+            }
+        }
     }
 
     @Test
@@ -185,6 +218,7 @@ public class MotherMentorIitClosureUiTest extends BaseUnitTest {
 
     public static class ConfirmationActivity extends MotherMentorVisitActivity {
         private MotherMentorIitState preview;
+        MotherMentorFollowUpType type = MotherMentorFollowUpType.MOTHER_IIT;
         int submissions;
 
         void prepare(MotherMentorIitState state) {
@@ -195,9 +229,10 @@ public class MotherMentorIitClosureUiTest extends BaseUnitTest {
         boolean submitEnabled() { return tvSubmit.isEnabled(); }
 
         @Override boolean isFollowUpVisit() { return true; }
-        @Override MotherMentorFollowUpType getFollowUpType() { return MotherMentorFollowUpType.MOTHER_IIT; }
+        @Override MotherMentorFollowUpType getFollowUpType() { return type; }
         @Override protected boolean isFollowUpCardClosed() { return false; }
         @Override protected MotherMentorIitState getIitClosurePreview() { return preview; }
+        @Override protected MotherMentorChildEidExit getChildEidClosurePreview() { return MotherMentorChildEidExit.E6; }
         @Override protected void submitConfirmedVisit() { submissions++; }
     }
 }

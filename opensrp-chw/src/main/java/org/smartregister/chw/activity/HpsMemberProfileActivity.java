@@ -349,7 +349,7 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
         menu.findItem(R.id.action_mother_mentor_enrollment)
                 .setVisible(canEnrollInMotherMentor());
         menu.findItem(R.id.action_mother_mentor_enroll_iit)
-                .setVisible(canAccessMotherMentorServices());
+                .setVisible(canEnrollInMotherMentorIit());
         menu.findItem(R.id.action_location_info).setVisible(true);
         if (ChwApplication.getApplicationFlavor().hasHIV()) {
             menu.findItem(R.id.action_cbhs_registration).setVisible(true);
@@ -438,12 +438,32 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
         } catch (Exception e) {
             Timber.e(e);
         }
+        AllClientsUtils.restrictProfileMenuForMamaKinara(menu);
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.setMenuItemVisibility(menu, R.id.action_mother_mentor_enrollment,
+                    canEnrollInMotherMentor());
+            AllClientsUtils.setMenuItemVisibility(menu, R.id.action_mother_mentor_enroll_iit,
+                    canEnrollInMotherMentorIit());
+            MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(
+                    this, menu, memberObject.getBaseEntityId());
+        }
+        return prepared;
     }
 
     private boolean canEnrollInMotherMentor() {
         return canAccessMotherMentorServices()
                 && !MotherMentorDao.isRegisteredForMotherMentor(memberObject.getBaseEntityId());
+    }
+
+    private boolean canEnrollInMotherMentorIit() {
+        return canAccessMotherMentorServices()
+                && !MotherMentorDao.isRegisteredForMotherMentorIit(memberObject.getBaseEntityId());
     }
 
     private String getMotherMentorFamilyBaseEntityId() {
@@ -495,7 +515,7 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
             }
             return true;
         } else if (i == R.id.action_mother_mentor_enroll_iit) {
-            if (canAccessMotherMentorServices()) {
+            if (canEnrollInMotherMentorIit()) {
                 MotherMentorRegisterActivity.startRegistration(
                         this,
                         memberObject.getBaseEntityId(),

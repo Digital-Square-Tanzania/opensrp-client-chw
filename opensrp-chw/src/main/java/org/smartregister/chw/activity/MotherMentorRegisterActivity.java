@@ -30,12 +30,14 @@ import org.smartregister.chw.fragment.MotherMentorContactRegisterFragment;
 import org.smartregister.chw.fragment.MotherMentorMobilizationFragment;
 import org.smartregister.chw.fragment.MotherMentorRegisterFragment;
 import org.smartregister.chw.fragment.MotherMentorSecondaryEnrollmentsFragment;
+import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.dao.MotherMentorHouseholdEligibilityDao;
 import org.smartregister.chw.mothermentor.repository.MotherMentorReportingRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorEligibility;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherPregnancyUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorUtil;
 import org.smartregister.chw.util.LocalDayRegisterRefresh;
 import org.smartregister.chw.util.MotherMentorFormWizardUtils;
 import org.smartregister.clientandeventmodel.Event;
@@ -93,8 +95,6 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
         }
     }
 
-    private static final String EVENT_MOTHER_MENTOR_ENROLLMENT = "Mother Mentor Enrollment";
-    private static final String EVENT_MOTHER_MENTOR_ENROLL_IIT = "Mother Mentor Enroll IIT";
     private static final String EVENT_MOTHER_MENTOR_ENROLL_PARTNER = "Mother Mentor Enroll Partner";
     private static final String EVENT_MOTHER_MENTOR_ENROLL_CHILD_EID =
             "Mother Mentor Enroll Child Eid";
@@ -270,13 +270,13 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
 
     @Override
     public void startFormActivity(JSONObject jsonForm) {
-        if (EVENT_MOTHER_MENTOR_ENROLL_PARTNER.equals(jsonForm.optString(Constants.ENCOUNTER_TYPE))
+        String encounterType = jsonForm.optString(Constants.ENCOUNTER_TYPE);
+        if (EVENT_MOTHER_MENTOR_ENROLL_PARTNER.equals(encounterType)
                 && !canEnrollPartner(jsonForm.optString(DBConstants.KEY.ENTITY_ID))) {
             displayToast(getString(R.string.mothermentor_partner_enrollment_unavailable));
             return;
         }
-        if (EVENT_MOTHER_MENTOR_ENROLL_CHILD_EID.equals(
-                        jsonForm.optString(Constants.ENCOUNTER_TYPE))
+        if (EVENT_MOTHER_MENTOR_ENROLL_CHILD_EID.equals(encounterType)
                 && !canEnrollChild(jsonForm.optString(DBConstants.KEY.ENTITY_ID))) {
             displayToast(getString(R.string.mothermentor_child_eid_enrollment_unavailable));
             return;
@@ -291,7 +291,7 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
                                 org.smartregister.chw.kvp.util.Constants.ACTIVITY_PAYLOAD.AGE, -1);
 
         try {
-            if (jsonForm.getString("encounter_type").equals("Mother Mentor Enrollment")) {
+            if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(encounterType)) {
 
                 JSONObject global = jsonForm.getJSONObject("global");
 
@@ -306,8 +306,10 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
 
         Intent intent = MotherMentorFormWizardUtils.getFormIntent(this, jsonForm);
         Form formConfig = getFormConfig();
-        if (Constants.EVENT_TYPE.MOTHER_MENTOR_MOBILIZATION.equals(
-                jsonForm.optString(Constants.ENCOUNTER_TYPE))) {
+        if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(encounterType)
+                || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(encounterType)) {
+            formConfig.setName(getString(R.string.mother_mentor_enrollment));
+        } else if (Constants.EVENT_TYPE.MOTHER_MENTOR_MOBILIZATION.equals(encounterType)) {
             // Let the community activity form supply its localized toolbar title.
             formConfig.setName(null);
         }
@@ -321,8 +323,15 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
             try {
                 String jsonString = data.getStringExtra(Constants.JSON_FORM_EXTRA.JSON);
                 JSONObject form = new JSONObject(jsonString);
-                if (isMotherMentorEnrollment(form) && !validateMotherEnrollment(form)) {
-                    return;
+                String clientId = form.optString(DBConstants.KEY.ENTITY_ID);
+                if (isMotherMentorEnrollment(form)) {
+                    if (StringUtils.isNotBlank(clientId)
+                            && MotherMentorDao.isRegisteredForMotherMentor(clientId)) {
+                        displayToast(org.smartregister.chw.mothermentor.R.string
+                                .mothermentor_already_enrolled);
+                        return;
+                    }
+                    if (!validateMotherEnrollment(form)) return;
                 }
                 if (EVENT_MAMA_KINARA_HOUSEHOLD_ENROLMENT.equals(
                         form.optString(Constants.ENCOUNTER_TYPE))) {
@@ -346,6 +355,12 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
                         getMotherMentorSecondaryEnrollmentTable(
                                 form.optString(Constants.ENCOUNTER_TYPE));
                 if (tableName != null) {
+                    if (TABLE_MOTHERMENTOR_ENROLL_IIT.equals(tableName)
+                            && StringUtils.isNotBlank(clientId)
+                            && MotherMentorDao.isRegisteredForMotherMentorIit(clientId)) {
+                        showDuplicateIitEnrollment();
+                        return;
+                    }
                     if (TABLE_MOTHERMENTOR_ENROLL_PARTNER.equals(tableName)
                             && !canEnrollPartner(form.optString(DBConstants.KEY.ENTITY_ID))) {
                         displayToast(
@@ -363,6 +378,9 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
                     openSecondaryEnrollmentsTab(tableName);
                     return;
                 }
+            } catch (MotherMentorUtil.DuplicateEnrollmentException e) {
+                showDuplicateIitEnrollment();
+                return;
             } catch (Exception e) {
                 Timber.e(e);
                 displayToast(
@@ -383,8 +401,13 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
     private boolean isMotherMentorEnrollment(JSONObject form) {
         String encounterType = form.optString(Constants.ENCOUNTER_TYPE);
         return Constants.FORMS.MOTHER_MENTOR_ENROLLMENT.equals(FORM_NAME)
-                || EVENT_MOTHER_MENTOR_ENROLLMENT.equals(encounterType)
+                || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM.equals(encounterType)
                 || Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT.equals(encounterType);
+    }
+
+    private void showDuplicateIitEnrollment() {
+        displayToast(org.smartregister.chw.mothermentor.R.string
+                .mothermentor_iit_already_enrolled);
     }
 
     private boolean validateMotherEnrollment(JSONObject form) {
@@ -473,7 +496,7 @@ public class MotherMentorRegisterActivity extends CoreMotherMentorRegisterActivi
     }
 
     private String getMotherMentorSecondaryEnrollmentTable(String encounterType) {
-        if (EVENT_MOTHER_MENTOR_ENROLL_IIT.equals(encounterType)) {
+        if (Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_IIT.equals(encounterType)) {
             return TABLE_MOTHERMENTOR_ENROLL_IIT;
         } else if (EVENT_MOTHER_MENTOR_ENROLL_PARTNER.equals(encounterType)) {
             return TABLE_MOTHERMENTOR_ENROLL_PARTNER;

@@ -8,6 +8,8 @@ import static org.mockito.Mockito.mockStatic;
 
 import android.app.Application;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 
 import com.vijay.jsonwizard.activities.JsonWizardFormActivity;
 import com.vijay.jsonwizard.constants.JsonFormConstants;
@@ -19,14 +21,17 @@ import org.junit.runner.RunWith;
 import org.mockito.MockedStatic;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
-import org.smartregister.chw.R;
+import org.smartregister.chw.util.MotherMentorFormWizardUtils;
 import org.smartregister.chw.util.MotherMentorTestAssets;
 import org.smartregister.family.activity.FamilyWizardFormActivity;
 import org.smartregister.family.domain.FamilyMetadata;
 import org.smartregister.family.util.JsonFormUtils;
 import org.smartregister.family.util.Utils;
 import org.smartregister.view.activity.BaseProfileActivity;
+
+import java.util.Locale;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
@@ -39,7 +44,7 @@ public class MotherMentorRegisterFormTitleTest {
                     MotherMentorTestAssets.form(locale, "mothermentor_mobilization_session.json");
             String title = form.getJSONObject("step1").getString("title");
 
-            CapturingRegisterActivity activity = launchForm(form);
+            CapturingRegisterActivity activity = launchForm(form, Locale.ENGLISH);
 
             assertTrue(launchedFormConfig(activity).isWizard());
             assertEquals(
@@ -53,24 +58,28 @@ public class MotherMentorRegisterFormTitleTest {
     }
 
     @Test
-    public void enrollmentLaunchKeepsTheRegistrationTitle() throws Exception {
-        for (String locale : new String[] {"json.form", "json.form-sw"}) {
-            JSONObject form = MotherMentorTestAssets.form(locale, "mothermentor_enrollment.json");
-
-            CapturingRegisterActivity activity = launchForm(form);
-
-            assertTrue(launchedFormConfig(activity).isWizard());
-            assertEquals(
-                    activity.getString(org.smartregister.chw.core.R.string.next),
-                    launchedFormConfig(activity).getNextLabel());
-            assertEquals(
-                    activity.getString(R.string.mother_mentor_registration),
-                    launchedFormConfig(activity).getName());
-            assertEquals(form.toString(), launchedJson(activity).toString());
-        }
+    public void englishPmtctEnrollmentUsesTheServiceTitleAndKeepsTheEncounter() throws Exception {
+        assertPmtctWizard("json.form", Locale.ENGLISH, "PMTCT Services Enrolment");
     }
 
-    private CapturingRegisterActivity launchForm(JSONObject form) {
+    @Test
+    public void kiswahiliPmtctEnrollmentUsesTheServiceTitleAndKeepsTheEncounter() throws Exception {
+        assertPmtctWizard("json.form-sw", new Locale("sw"), "Usajili wa huduma za PMTCT");
+    }
+
+    private void assertPmtctWizard(String assetDirectory, Locale locale, String expected) throws Exception {
+        JSONObject form = MotherMentorTestAssets.form(assetDirectory, "mothermentor_enrollment.json");
+        CapturingRegisterActivity activity = launchForm(form, locale);
+
+        assertTrue(launchedFormConfig(activity).isWizard());
+        assertEquals(activity.getString(org.smartregister.chw.core.R.string.next),
+                launchedFormConfig(activity).getNextLabel());
+        assertEquals(expected, launchedFormConfig(activity).getName());
+        assertEquals("Mother Mentor Enrollment", launchedJson(activity).getString("encounter_type"));
+        assertEquals(activity.preparedFormJson, launchedJson(activity).toString());
+    }
+
+    private CapturingRegisterActivity launchForm(JSONObject form, Locale locale) {
         FamilyMetadata metadata =
                 new FamilyMetadata(
                         JsonWizardFormActivity.class,
@@ -80,8 +89,14 @@ public class MotherMentorRegisterFormTitleTest {
                         false);
         CapturingRegisterActivity activity =
                 Robolectric.buildActivity(CapturingRegisterActivity.class, new Intent()).get();
+        Application application = RuntimeEnvironment.getApplication();
+        Configuration configuration = new Configuration(application.getResources().getConfiguration());
+        configuration.setLocale(locale);
+        activity.localizedResources = application.createConfigurationContext(configuration).getResources();
         try (MockedStatic<Utils> utils = mockStatic(Utils.class)) {
             utils.when(Utils::metadata).thenReturn(metadata);
+            activity.preparedFormJson = MotherMentorFormWizardUtils.getFormIntent(activity, form)
+                    .getStringExtra(org.smartregister.family.util.Constants.JSON_FORM_EXTRA.JSON);
             activity.startFormActivity(form);
         }
         assertNotNull(activity.launchedIntent);
@@ -106,6 +121,13 @@ public class MotherMentorRegisterFormTitleTest {
     public static class CapturingRegisterActivity extends MotherMentorRegisterActivity {
         private Intent launchedIntent;
         private int launchedRequestCode;
+        private String preparedFormJson;
+        private Resources localizedResources;
+
+        @Override
+        public Resources getResources() {
+            return localizedResources == null ? super.getResources() : localizedResources;
+        }
 
         @Override
         public void startActivityForResult(Intent intent, int requestCode) {

@@ -99,13 +99,18 @@ public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfile
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
-        AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
+        } else {
+            AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        }
         return true;
     }
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
         MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(this, menu, baseEntityId);
         return prepared;
     }

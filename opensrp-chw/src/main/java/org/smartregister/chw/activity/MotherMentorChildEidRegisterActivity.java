@@ -37,6 +37,7 @@ import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.presenter.MotherMentorChildEidRegisterPresenter;
 import org.smartregister.chw.repository.MotherMentorChildEidRepository;
 import org.smartregister.chw.repository.MotherMentorChildEidRepository.Person;
+import org.smartregister.chw.util.AllClientsUtils;
 import org.smartregister.chw.util.MotherMentorChildEidFormUtils;
 import org.smartregister.chw.util.MotherMentorFormWizardUtils;
 import org.smartregister.domain.FetchStatus;
@@ -72,12 +73,12 @@ public class MotherMentorChildEidRegisterActivity extends AppCompatActivity
     private boolean directFormLaunched;
     private ProgressDialog progressDialog;
 
-    static void updateDirectEnrollmentMenu(Activity activity, Menu menu, String childId) {
+    public static void updateDirectEnrollmentMenu(Activity activity, Menu menu, String childId) {
         if (childId == null || !ChwApplication.getApplicationFlavor().hasMotherMentor()) return;
         MenuItem item = menu.findItem(R.id.action_mothermentor_direct_child_eid);
         MotherMentorChildEidRepository repository = new MotherMentorChildEidRepository(
                 ChwApplication.getInstance().getRepository().getReadableDatabase());
-        boolean eligible = repository.canEnrollDirectChild(childId);
+        boolean eligible = repository.canEnrollDirectChild(childId, AllClientsUtils.isMamaKinaraUser());
         if (item == null && eligible) {
             item = menu.add(Menu.NONE, R.id.action_mothermentor_direct_child_eid, Menu.NONE,
                     R.string.mothermentor_direct_child_eid);

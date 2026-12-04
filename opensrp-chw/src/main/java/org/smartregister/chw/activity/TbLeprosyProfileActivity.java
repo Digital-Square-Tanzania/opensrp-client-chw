@@ -875,6 +875,10 @@ public class TbLeprosyProfileActivity extends CoreTbLeprosyProfileActivity imple
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         this.getMenuInflater().inflate(R.menu.other_member_menu, menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())) {
+            return true;
+        }
         menu.findItem(R.id.action_location_info).setVisible(UpdateDetailsUtil.isIndependentClient(this.memberObject.getBaseEntityId()));
 
         String baseEntityId = memberObject != null ? memberObject.getBaseEntityId() : null;
@@ -883,6 +887,14 @@ public class TbLeprosyProfileActivity extends CoreTbLeprosyProfileActivity imple
             AllClientsUtils.updateOptionsMenu(menu, client);
         }
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

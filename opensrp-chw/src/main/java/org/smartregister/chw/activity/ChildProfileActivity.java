@@ -205,6 +205,10 @@ public class ChildProfileActivity extends CoreChildProfileActivity implements On
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.addHouseholdLocationInfo(this, menu, childBaseEntityId);
+            return true;
+        }
         menu.findItem(R.id.action_sick_child_form).setVisible(false);
 
         menu.findItem(R.id.action_sick_child_follow_up).setVisible(false);

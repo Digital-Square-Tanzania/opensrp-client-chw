@@ -16,6 +16,7 @@ import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.ayp.dao.AypDao;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.mothermentor.dao.MotherMentorPartnerFollowUpDao;
+import org.smartregister.chw.util.AllClientsUtils;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
 
 import java.util.Collections;
@@ -31,6 +32,7 @@ public class AllClientsExpiredMotherMentorPartnerTest extends BaseUnitTest {
                 CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER));
         try (MockedStatic<MotherMentorPartnerFollowUpDao> dao =
                 Mockito.mockStatic(MotherMentorPartnerFollowUpDao.class);
+                MockedStatic<AllClientsUtils> role = Mockito.mockStatic(AllClientsUtils.class);
                 MockedStatic<AypDao> ayp = Mockito.mockStatic(AypDao.class)) {
             dao.when(() -> MotherMentorPartnerFollowUpDao.getContext(eq("partner"), isNull(), any(Date.class)))
                     .thenReturn(new MotherMentorPartnerFollowUpDao.Context(

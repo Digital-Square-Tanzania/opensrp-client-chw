@@ -89,6 +89,21 @@ public class MotherMentorChildEidRepositoryTest {
                 new Object[]{LocalDate.now().minusMonths(19).minusDays(1).toString()});
         assertFalse(repository.canEnrollChild("other"));
     }
+    @Test public void mamaKinaraDirectMenuUses19MonthBoundaryAndKeepsExistingLinkChecks() {
+        LocalDate cutoff = MotherMentorEligibility.earliestEligibleChildBirthDate(LocalDate.now());
+        db.execSQL("UPDATE ec_family_member SET dob=? WHERE base_entity_id='other'",
+                new Object[] {cutoff.toString()});
+        assertTrue(repository.canEnrollDirectChild("other", true));
+        db.execSQL("UPDATE ec_family_member SET dob=? WHERE base_entity_id='other'",
+                new Object[] {cutoff.minusDays(1).toString()});
+        assertFalse(repository.canEnrollDirectChild("other", true));
+        assertTrue(repository.canEnrollDirectChild("other"));
+        db.execSQL("UPDATE ec_family_member SET dob=? WHERE base_entity_id='other'",
+                new Object[] {LocalDate.now().minusMonths(20).toString()});
+        assertFalse(repository.canEnrollDirectChild("other", true));
+        assertTrue(repository.canEnrollDirectChild("other"));
+        assertFalse(repository.canEnrollDirectChild("linked", true));
+    }
     @Test(expected = IllegalArgumentException.class) public void savingRechecksAgeAfterSelection() throws Exception {
         db.execSQL("UPDATE ec_family_member SET dob=? WHERE base_entity_id='household'",
                 new Object[]{LocalDate.now().minusMonths(19).minusDays(1).toString()});

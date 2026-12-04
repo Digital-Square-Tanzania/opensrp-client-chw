@@ -36,6 +36,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRe
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.Entry;
 import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
@@ -219,7 +220,8 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
                             && !isReadOnlyLegacyHousehold(visit)
                             && !isHouseholdReadOnly(visit) && !isPartnerClosed(visit) && !followUpClosed
                             && (closingMotherVisit || !isMotherCardClosed(visit))
-                            && !isEarlierSiblingClosingVisit(visit) && !isEarlierIitEnrollment(visit)
+                            && !isEarlierMotherEnrollment(visit) && !isEarlierSiblingClosingVisit(visit)
+                            && !isEarlierIitEnrollment(visit)
                             ? View.VISIBLE : View.GONE);
             edit.setOnClickListener(ignored -> editVisit((Activity) context, visit));
             service.setText(String.format("%s - %s", getVisitType(context, visit.getVisitType()),
@@ -301,7 +303,8 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
                 || isHouseholdReadOnly(visit) || isPartnerClosed(visit) || iitState().isClosed()
                 || isChildEidClosed(childEidState())
                 || (motherClosed && !canEditClosingMotherVisit(visit))
-                || isEarlierSiblingClosingVisit(visit) || isEarlierIitEnrollment(visit)) return;
+                || isEarlierMotherEnrollment(visit) || isEarlierSiblingClosingVisit(visit)
+                || isEarlierIitEnrollment(visit)) return;
         if (isMotherVisit(visit)) {
             if (!motherClosed) activity.finish();
             MotherMentorVisitActivity.editFromHistory(activity, visit.getBaseEntityId(), visit.getVisitId(), null);
@@ -357,6 +360,14 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
         return isMotherVisit(visit) && MotherMentorMotherClosureRepository.isClosed(
                         ChwApplication.getInstance().getRepository().getReadableDatabase(),
                         visit.getBaseEntityId());
+    }
+
+    private boolean isEarlierMotherEnrollment(Visit visit) {
+        if (!isMotherVisit(visit) || StringUtils.isBlank(visit.getJson())) return false;
+        net.zetetic.database.sqlcipher.SQLiteDatabase db =
+                ChwApplication.getInstance().getRepository().getReadableDatabase();
+        return !MotherMentorMotherVisitDao.belongsToCurrentEnrollment(
+                db, visit.getBaseEntityId(), visit.getJson());
     }
 
     private boolean isEarlierIitEnrollment(Visit visit) {

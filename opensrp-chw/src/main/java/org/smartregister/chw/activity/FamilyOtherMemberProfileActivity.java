@@ -115,8 +115,12 @@ public class FamilyOtherMemberProfileActivity extends CoreFamilyOtherMemberProfi
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
-        AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
-        AllClientsUtils.addMotherMentorMenuItem(menu, commonPersonObject);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
+            AllClientsUtils.addHouseholdLocationInfo(this, menu, baseEntityId);
+        } else {
+            AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        }
         try {
             int count = headedFamilies != null ? headedFamilies.size() : 0;
 
@@ -153,6 +157,7 @@ public class FamilyOtherMemberProfileActivity extends CoreFamilyOtherMemberProfi
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
         boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
         MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(this, menu, baseEntityId);
         return prepared;
     }
