@@ -38,8 +38,8 @@ public class MamaKadiChildFeedingHistoryTest {
     @Test
     @Config(qualifiers = "sw")
     public void swahiliHistoryShowsEachChildsSavedFeedingAnswers() {
-        assertHistory("Mtoto wa", "Maziwa ya mama pekee", "Mbadala mwingine", "Aina ya mbadala anaopewa",
-                "Maji", "Kitu kingine", "Taja");
+        assertHistory("Mtoto wa", "Maziwa ya mama pekee", "Mbadala mwingine",
+                "Aina za vyakula au vinywaji vingine anavyopewa mtoto", "Maji", "Kitu kingine", "Taja");
     }
 
     private void assertHistory(String childLabel, String only, String otherFeeds, String feedsLabel,

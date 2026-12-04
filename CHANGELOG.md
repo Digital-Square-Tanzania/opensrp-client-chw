@@ -21,6 +21,7 @@
 
 ## Mama Kadi feeding history
 
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-75-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the updated Kiswahili child-feeding label in the form and Visit History. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
 - Verify that visit history shows each child's saved feeding answers in English
   and Kiswahili. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
 
