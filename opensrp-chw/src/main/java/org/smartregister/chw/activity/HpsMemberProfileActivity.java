@@ -442,6 +442,20 @@ public class HpsMemberProfileActivity extends CoreHpsProfileActivity implements 
         return true;
     }
 
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.setMenuItemVisibility(menu, R.id.action_mother_mentor_enrollment,
+                    canEnrollInMotherMentor());
+            AllClientsUtils.setMenuItemVisibility(menu, R.id.action_mother_mentor_enroll_iit,
+                    canEnrollInMotherMentorIit());
+            MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(
+                    this, menu, memberObject.getBaseEntityId());
+        }
+        return prepared;
+    }
+
     private boolean canEnrollInMotherMentor() {
         return canAccessMotherMentorServices()
                 && !MotherMentorDao.isRegisteredForMotherMentor(memberObject.getBaseEntityId());

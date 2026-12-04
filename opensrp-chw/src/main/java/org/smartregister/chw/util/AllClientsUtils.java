@@ -38,6 +38,7 @@ import org.smartregister.chw.activity.HpsMemberProfileActivity;
 import org.smartregister.chw.activity.IccmProfileActivity;
 import org.smartregister.chw.activity.KvpPrEPProfileActivity;
 import org.smartregister.chw.activity.MalariaProfileActivity;
+import org.smartregister.chw.activity.MotherMentorChildEidRegisterActivity;
 import org.smartregister.chw.activity.MotherMentorProfileActivity;
 import org.smartregister.chw.activity.MotherMentorRegisterActivity;
 import org.smartregister.chw.activity.PncMemberProfileActivity;
@@ -317,6 +318,9 @@ public class AllClientsUtils {
         // Handle team role logic
         if (!teamRoleIdentifier.isEmpty()) {
             switch (teamRoleIdentifier) {
+                case MAMA_KINARA_ROLE:
+                    restrictProfileMenuForMamaKinara(menu);
+                    break;
                 case "cbhs_provider":
                     flavor.updateHivMenuItems(baseEntityId, menu);
                     break;
@@ -364,6 +368,8 @@ public class AllClientsUtils {
             MenuItem item = menu.getItem(i);
             switch (item.getItemId()) {
                 case R.id.action_registration:
+                case R.id.action_anc_member_registration:
+                case R.id.action_pnc_member_registration:
                 case R.id.action_location_info:
                 case R.id.action_remove_member:
                 case R.id.action_view_households:
@@ -376,6 +382,19 @@ public class AllClientsUtils {
             }
         }
         setMenuItemVisibility(menu, R.id.action_location_info, true);
+        return true;
+    }
+
+    public static boolean updateMamaKinaraProfileMenu(
+            Activity activity, Menu menu, String clientId, String familyId) {
+        if (!restrictProfileMenuForMamaKinara(menu)) return false;
+        if (menu.findItem(R.id.action_location_info) == null) {
+            addHouseholdLocationInfo(activity, menu, clientId);
+        }
+        CommonPersonObjectClient client =
+                org.smartregister.chw.core.utils.Utils.getCommonPersonObjectClient(clientId);
+        updateMotherMentorEnrollmentActions(activity, menu, client, familyId);
+        MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(activity, menu, clientId);
         return true;
     }
 
@@ -510,7 +529,7 @@ public class AllClientsUtils {
         updateMotherMentorEnrollmentItems(menu, client.entityId(), gender, getPersonAge(client));
     }
 
-    public static void updateOlderChildMotherMentorEnrollmentItems(
+    public static void updateMotherMentorEnrollmentActions(
             Activity activity, Menu menu, CommonPersonObjectClient client, String familyId) {
         if (client == null) return;
         String clientId = client.entityId();
@@ -541,6 +560,10 @@ public class AllClientsUtils {
     }
 
     public static void addTbLeprosyMenuItem(Menu menu, String baseEntityId) {
+        if (isMamaKinaraUser()) {
+            setMenuItemVisibility(menu, R.id.action_tbleprosy_screening, false);
+            return;
+        }
         MenuItem tbLeprosyMenu = menu.findItem(R.id.action_tbleprosy_screening);
         if (tbLeprosyMenu == null) {
             tbLeprosyMenu = menu.add(Menu.NONE, R.id.action_tbleprosy_screening, Menu.NONE, R.string.tbleprosy_screening);

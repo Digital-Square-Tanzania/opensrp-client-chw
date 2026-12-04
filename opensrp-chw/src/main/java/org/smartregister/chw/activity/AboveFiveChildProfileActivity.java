@@ -95,7 +95,7 @@ public class AboveFiveChildProfileActivity extends CoreAboveFiveChildProfileActi
         boolean prepared = super.onPrepareOptionsMenu(menu);
         if (AllClientsUtils.isMamaKinaraUser()) {
             AboveFiveChildProfilePresenter childPresenter = (AboveFiveChildProfilePresenter) presenter();
-            AllClientsUtils.updateOlderChildMotherMentorEnrollmentItems(
+            AllClientsUtils.updateMotherMentorEnrollmentActions(
                     this, menu, childPresenter.getChildClient(), childPresenter.getFamilyID());
         }
         return prepared;

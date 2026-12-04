@@ -73,7 +73,7 @@ public class MotherMentorChildEidRegisterActivity extends AppCompatActivity
     private boolean directFormLaunched;
     private ProgressDialog progressDialog;
 
-    static void updateDirectEnrollmentMenu(Activity activity, Menu menu, String childId) {
+    public static void updateDirectEnrollmentMenu(Activity activity, Menu menu, String childId) {
         if (childId == null || !ChwApplication.getApplicationFlavor().hasMotherMentor()) return;
         MenuItem item = menu.findItem(R.id.action_mothermentor_direct_child_eid);
         MotherMentorChildEidRepository repository = new MotherMentorChildEidRepository(

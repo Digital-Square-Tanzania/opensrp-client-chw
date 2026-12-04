@@ -9,6 +9,7 @@
 
 - For the Mama Kinara role, show only eligible PMTCT, Mama IIT and direct Mtoto EID enrollment actions on client profiles. Keep the registration, location and deceased profile actions, and apply the 19-month limit to direct Mtoto EID in these menus. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
 - Apply the same role restriction when Wateja wote opens an existing HPS client's profile. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
+- Apply Mama Kinara enrollment eligibility and the three profile actions on module profile menus, including after menu refresh. [CHW #1275](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1275)
 
 ## PMTCT enrollment wording
 

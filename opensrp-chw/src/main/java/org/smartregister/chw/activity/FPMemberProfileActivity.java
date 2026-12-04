@@ -184,8 +184,20 @@ public class FPMemberProfileActivity extends CoreFamilyPlanningMemberProfileActi
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                fpMemberObject.getBaseEntityId(), fpMemberObject.getFamilyBaseEntityId())) {
+            return true;
+        }
         AllClientsUtils.addTbLeprosyMenuItem(menu, fpMemberObject.getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                fpMemberObject.getBaseEntityId(), fpMemberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override
