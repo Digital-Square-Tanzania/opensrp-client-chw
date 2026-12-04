@@ -110,11 +110,11 @@ public class MotherMentorAllClientsTagTest {
                 MockedStatic<MotherMentorAllClientsDao> dao = Mockito.mockStatic(MotherMentorAllClientsDao.class)) {
             role.when(AllClientsUtils::isMamaKinaraUser).thenReturn(true, true, false);
             dao.when(() -> MotherMentorAllClientsDao.findApplicableEnrollment("synthetic-client"))
-                    .thenReturn(Enrollment.MOTHER, Enrollment.NONE);
+                    .thenReturn(Enrollment.PARTNER, Enrollment.NONE);
 
             provider.populatePatientColumn(client, holder);
             assertEquals(View.VISIBLE, holder.tvRegisterType.getVisibility());
-            assertEquals("Mama Kinara", holder.tvRegisterType.getText().toString());
+            assertEquals("Mama Kinara: Mwenzi", holder.tvRegisterType.getText().toString());
 
             provider.populatePatientColumn(client, holder);
             assertEquals(View.GONE, holder.tvRegisterType.getVisibility());

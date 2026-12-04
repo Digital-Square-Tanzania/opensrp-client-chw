@@ -75,7 +75,7 @@ public class AllClientsRegisterFragment extends CoreAllClientsRegisterFragment {
             }
         }
 
-        if (CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER.equals(registerType)) {
+        if (!isMamaKinara && CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER.equals(registerType)) {
             MotherMentorPartnerFollowUpDao.Context state = MotherMentorPartnerFollowUpDao.getContext(
                     baseEntityId, null, new Date());
             if (state != null && !TextUtils.isEmpty(state.getLinkageId()) && !state.isActive()) {
