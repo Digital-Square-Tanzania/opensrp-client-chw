@@ -5,6 +5,7 @@ import android.text.TextUtils;
 
 import com.google.gson.Gson;
 
+import org.joda.time.LocalDate;
 import org.smartregister.chw.anc.contract.BaseAncMedicalHistoryContract;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.application.ChwApplication;
@@ -29,7 +30,8 @@ public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHist
     private static final Gson GSON = new Gson();
     private static final List<String> CHILD_EID_RESULT_FIELDS = Arrays.asList(
             DBConstants.KEY.MTOTO_RECEIVED_RESULT, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE,
-            DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT);
+            DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT,
+            DBConstants.KEY.CHILD_ART_STARTED);
     private final MotherMentorFollowUpType followUpType;
 
     public MotherMentorMedicalHistoryInteractor() {
@@ -94,7 +96,13 @@ public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHist
                 visits = getVisits(memberID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES,
                         Constants.EVENT_TYPE.MOTHERMENTOR_CONTACT_VISIT);
             } else {
-                visits = toSortableVisits(MotherMentorFollowUpVisitUtils.getVisits(memberID, followUpType));
+                List<org.smartregister.chw.mothermentor.domain.Visit> history =
+                        MotherMentorFollowUpVisitUtils.getVisits(memberID, followUpType);
+                if (followUpType == MotherMentorFollowUpType.CHILD_EID) {
+                    history.addAll(MotherMentorChildEidResultEvent.unlinkedArtHistory(
+                            ChwApplication.getInstance().getRepository().getReadableDatabase(), memberID, LocalDate.now()));
+                }
+                visits = toSortableVisits(history);
             }
             final List<Visit> allVisits = new ArrayList<>(visits);
             appExecutors.mainThread().execute(() -> callBack.onDataFetched(allVisits));

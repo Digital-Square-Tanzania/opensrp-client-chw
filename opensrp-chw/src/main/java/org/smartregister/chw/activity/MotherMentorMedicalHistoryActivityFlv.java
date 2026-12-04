@@ -29,6 +29,7 @@ import org.json.JSONObject;
 import org.json.JSONException;
 import org.smartregister.chw.core.activity.DefaultAncMedicalHistoryActivityFlv;
 import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidRepository;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.repository.MotherMentorHouseholdClosureRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorIitRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
@@ -113,24 +114,27 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
             return;
         }
 
-        int days = Days.daysBetween(
-                new DateTime(visits.get(visits.size() - 1).getDate()), new DateTime()).getDays();
+        int lastVisit = lastServiceVisit(visits);
         MotherMentorHistoryMapper mapper = new MotherMentorHistoryMapper(context);
         List<List<Row>> visitDetails = new ArrayList<>();
-        for (int i = 0; i < visits.size(); i++) {
-            Visit visit = visits.get(i);
+        int visitNumber = 0;
+        for (Visit visit : visits) {
             List<Row> rows = new ArrayList<>(mapper.map(visit));
-            rows.add(new Row(DBConstants.KEY.VISIT_NUMBER,
-                    context.getString(R.string.mothermentor_history_visit_number),
-                    Collections.singletonList(String.valueOf(i + 1)), false));
-            rows.add(new Row("visit_completion_state",
-                    context.getString(R.string.mothermentor_history_visit_completion_state),
-                    Collections.singletonList(context.getString(Boolean.TRUE.equals(visit.getProcessed())
-                            ? R.string.mothermentor_history_completed
-                            : R.string.mothermentor_history_saved)), false));
+            if (!isStandaloneEidResult(visit)) {
+                rows.add(new Row(DBConstants.KEY.VISIT_NUMBER,
+                        context.getString(R.string.mothermentor_history_visit_number),
+                        Collections.singletonList(String.valueOf(++visitNumber)), false));
+                rows.add(new Row("visit_completion_state",
+                        context.getString(R.string.mothermentor_history_visit_completion_state),
+                        Collections.singletonList(context.getString(Boolean.TRUE.equals(visit.getProcessed())
+                                ? R.string.mothermentor_history_completed : R.string.mothermentor_history_saved)), false));
+            }
             visitDetails.add(rows);
         }
-        processLastVisit(days, context);
+        if (lastVisit >= 0) {
+            int days = Days.daysBetween(new DateTime(visits.get(lastVisit).getDate()), new DateTime()).getDays();
+            processLastVisit(days, context);
+        }
         processVisit(visitDetails, context, visits);
         showIitClosure(context, closure);
         showChildEidClosure(context, childEid);
@@ -200,6 +204,16 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
         }
     }
 
+    private static boolean isStandaloneEidResult(Visit visit) {
+        return MotherMentorChildEidResultEvent.EVENT_TYPE.equals(visit.getVisitType());
+    }
+
+    private static int lastServiceVisit(List<Visit> visits) {
+        int index = visits.size() - 1;
+        while (index >= 0 && isStandaloneEidResult(visits.get(index))) index--;
+        return index;
+    }
+
     protected void processVisit(List<List<Row>> history, Context context, List<Visit> visits) {
         List<Entry> results = new ArrayList<>(motherResultHistory());
         if (history.isEmpty() && results.isEmpty()) return;
@@ -209,6 +223,7 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
                 new SimpleDateFormat("dd-MM-yyyy HH:mm:ss", Locale.getDefault());
         linearLayoutHealthFacilityVisit.setVisibility(View.VISIBLE);
         int nextResult = 0;
+        int lastVisit = lastServiceVisit(visits);
         for (int i = 0; i < history.size(); i++) {
             List<Row> rows = history.get(i);
             Visit visit = visits.get(i);
@@ -222,15 +237,15 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
             TextView edit = view.findViewById(R.id.textview_edit);
             boolean legacyFollowUp = followUpType != null
                     && Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES.equals(visit.getVisitType());
-            boolean closingMotherVisit = i == visits.size() - 1 && canEditClosingMotherVisit(visit);
-            boolean closingDeathVisit = i == visits.size() - 1
-                    && canEditDeathVisit(visit, today);
-            boolean closingFollowUp = i == visits.size() - 1 && canEditClosingFollowUp(visit);
+            boolean closingMotherVisit = i == lastVisit && canEditClosingMotherVisit(visit);
+            boolean closingDeathVisit = i == lastVisit && canEditDeathVisit(visit, today);
+            boolean closingFollowUp = i == lastVisit && canEditClosingFollowUp(visit);
             boolean recordedWeaning = childEidWeaningVisitId != null
                     && childEidWeaningVisitId.equals(visit.getVisitId());
             if (isMotherVisit(visit)) edit.setText(R.string.mama_results_edit_visit);
             edit.setVisibility(
-                    closingDeathVisit || (i == visits.size() - 1 || recordedWeaning) && !legacyFollowUp
+                    closingDeathVisit || (i == lastVisit || recordedWeaning)
+                            && !isStandaloneEidResult(visit) && !legacyFollowUp
                             && !isReadOnlyLegacyHousehold(visit)
                             && !isHouseholdReadOnly(visit)
                             && (closingFollowUp || !isPartnerClosed(visit) && !followUpClosed)
@@ -291,6 +306,12 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
         String text = resultDate(context, R.string.mama_results_date, entry.getSample().getTestDate());
         if (entry.getAnswers().getReceivedDate() != null) {
             text += "\n" + resultDate(context, R.string.mama_results_received, entry.getAnswers().getReceivedDate());
+        }
+        String art = entry.getAnswers().getArtAnswer();
+        if (!art.isEmpty()) {
+            text += "\n" + context.getString(R.string.mama_results_field_value,
+                    context.getString(org.smartregister.chw.mothermentor.R.string.mothermentor_child_art_started),
+                    context.getString(org.smartregister.chw.mothermentor.util.MotherMentorChildArt.answerLabel(art)));
         }
         text += "\n" + resultDate(context, R.string.mama_results_recorded, entry.getRecordedDate());
         if (entry.isCorrected()) text += "\n" + context.getString(R.string.mama_results_edited);
@@ -461,6 +482,9 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
     }
 
     private String getVisitType(Context context, String visitType) {
+        if (MotherMentorChildEidResultEvent.EVENT_TYPE.equals(visitType)) {
+            return context.getString(org.smartregister.chw.mothermentor.R.string.mothermentor_child_eid_hei_section);
+        }
         if (MotherMentorFollowUpType.PARTNER.getEventType().equals(visitType)
                 || (followUpType == MotherMentorFollowUpType.PARTNER
                         && Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES.equals(visitType))) {

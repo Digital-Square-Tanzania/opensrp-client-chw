@@ -57,6 +57,7 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepo
 import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidClosureDialog;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidFollowUpVisitUtils;
@@ -744,6 +745,8 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
             form.put(org.smartregister.util.JsonFormUtils.ENTITY_ID, sample.getChildId());
             MotherMentorChildEidResultForm.prepare(form, this, sample.getStage().getCode(),
                     sample.getSampleDate(), sample.getState(), sample.getConfirmationSampleDate());
+            MotherMentorChildArt.prepareResult(form, this, sample.isDirectEnrollment(),
+                    sample.getPriorArtAnswer(), sample.getState(), "");
             launchChildEidResultForm(form, childEidResultSource(sample));
         } catch (Exception error) {
             childEidResultFailed(error);

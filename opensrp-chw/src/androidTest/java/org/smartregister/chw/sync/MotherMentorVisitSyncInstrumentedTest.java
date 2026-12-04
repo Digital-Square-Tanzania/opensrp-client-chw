@@ -325,7 +325,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
 
         Entry pending = MotherMentorMotherResultEvent.visible(database, mother, day).get(0);
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, pending.getId(), pending.getRevision(),
-                new Answers("positive", day.minusDays(1), "no", "")));
+                new Answers("positive", day.minusDays(1), "no", "", "no")));
         Entry confirmation = MotherMentorMotherResultEvent.visible(database, mother, day).stream()
                 .filter(entry -> !entry.isRecorded()).findFirst().get();
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, confirmation.getId(),
@@ -551,7 +551,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         Entry due = MotherMentorMotherResultEvent.visible(database, mother, today).get(0);
         assertEquals(Stage.SIX_WEEKS, due.getSample().getStage());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, due.getId(), due.getRevision(),
-                new Answers("positive", dueSample, "no", "")));
+                new Answers("positive", dueSample, "no", "", "no")));
         Entry confirmation = MotherMentorMotherResultEvent.visible(database, mother, today).get(0);
         assertTrue(confirmation.getSample().isAwaitingConfirmation());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, confirmation.getId(),

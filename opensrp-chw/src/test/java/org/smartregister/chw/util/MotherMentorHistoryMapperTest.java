@@ -13,6 +13,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.anc.domain.VisitDetail;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
@@ -30,6 +31,31 @@ import java.util.Locale;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
 public class MotherMentorHistoryMapperTest {
+    @Test
+    @Config(qualifiers = "sw")
+    public void childArtHistoryKeepsSiblingAnswersSeparateAndIncludesStandaloneResults() {
+        String key = DBConstants.KEY.CHILD_ART_STARTED;
+        Visit mother = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+        String first = MotherMentorDeliveryChildren.observationKey(1, key);
+        String second = MotherMentorDeliveryChildren.observationKey(2, key);
+        answer(mother, first, "no", "No");
+        answer(mother, second, "[\"yes\"]", "Yes");
+        List<Row> rows = mapper().map(mother);
+        assertEquals(Collections.singletonList("Hapana"), row(rows, first).getValues());
+        assertEquals(Collections.singletonList("Ndiyo"), row(rows, second).getValues());
+        assertTrue(row(rows, second).getLabel().contains("Mtoto wa 2"));
+        assertFalse(keys(rows).contains(key));
+
+        for (String type : Arrays.asList(MotherMentorFollowUpType.CHILD_EID.getEventType(),
+                MotherMentorChildEidResultEvent.EVENT_TYPE)) {
+            Visit child = visit(type);
+            answer(child, key, "no", "No");
+            Row art = row(mapper().map(child), key);
+            assertEquals("Mtoto ameanzishiwa matibabu (ART)?", art.getLabel());
+            assertEquals(Collections.singletonList("Hapana"), art.getValues());
+        }
+    }
+
     @Test
     @Config(qualifiers = "en")
     public void englishHistoryReadsTheSavedPostWeaningStageInBothWorkflows() {

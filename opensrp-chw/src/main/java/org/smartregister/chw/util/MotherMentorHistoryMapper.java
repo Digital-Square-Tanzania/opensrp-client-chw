@@ -16,7 +16,9 @@ import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidLabels;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidResultForm;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUi;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
@@ -77,6 +79,7 @@ public final class MotherMentorHistoryMapper {
             new HashSet<>(
                     Arrays.asList(
                             MotherMentorDeliveryChildren.SECTIONS, MotherMentorDeliveryChildren.LINK,
+                            DBConstants.KEY.CHILD_ART_STARTED,
                             "visit_number", "visit_completion_state", "visit_id", "visit_type",
                             "entity_id", "base_entity_id", "relational_id", "mother_base_entity_id",
                             "start", "end", "today", "deviceid", "subscriberid", "simserial",
@@ -167,6 +170,9 @@ public final class MotherMentorHistoryMapper {
         addHistoricalRows(rows, fields, ignored, recorded);
         if (Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES.equals(visit.getVisitType())) {
             addChildRows(rows, fields, recorded);
+        } else if (MotherMentorFollowUpType.CHILD_EID.getEventType().equals(visit.getVisitType())
+                || MotherMentorChildEidResultEvent.EVENT_TYPE.equals(visit.getVisitType())) {
+            addChildArtRow(rows, recorded, DBConstants.KEY.CHILD_ART_STARTED, "");
         }
         addClosureRows(rows, recorded);
         addHouseholdClosureRows(rows, recorded);
@@ -186,6 +192,20 @@ public final class MotherMentorHistoryMapper {
                 }
             }
             addAwaitedResults(rows, recorded, child);
+            addChildArtRow(rows, recorded, MotherMentorDeliveryChildren.observationKey(child, DBConstants.KEY.CHILD_ART_STARTED),
+                    MotherMentorDeliveryChildren.label(context, child, "") + " · ");
+        }
+    }
+
+    private void addChildArtRow(List<Row> rows, Map<String, List<VisitDetail>> recorded, String key, String prefix) {
+        List<VisitDetail> details = recorded.getOrDefault(key, Collections.emptyList());
+        for (VisitDetail detail : details) {
+            if (detail == null) continue;
+            String answer = MotherMentorChildArt.answer(scalar(detail.getDetails()));
+            if (answer.isEmpty()) continue;
+            rows.add(new Row(key, prefix + context.getString(org.smartregister.chw.mothermentor.R.string.mothermentor_child_art_started),
+                    Collections.singletonList(context.getString(MotherMentorChildArt.answerLabel(answer))), false));
+            break;
         }
     }
 
@@ -379,6 +399,9 @@ public final class MotherMentorHistoryMapper {
 
     private List<String> workflowForms(Visit visit, Map<String, List<VisitDetail>> recorded) {
         String type = visit.getVisitType();
+        if (MotherMentorChildEidResultEvent.EVENT_TYPE.equals(type)) {
+            return Collections.singletonList(MotherMentorChildEidResultForm.FORM_NAME);
+        }
         if (isHouseholdVisit(visit)) {
             return Arrays.asList(
                     "mothermentor_household_follow_up_status",

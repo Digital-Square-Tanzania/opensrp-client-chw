@@ -188,7 +188,7 @@ public class MotherMentorTestResultsActivity extends SecuredActivity {
             PendingTest sample = entry.getSample();
             JSONObject form = FormUtils.getFormUtils().getFormJson(MotherMentorChildEidResultForm.FORM_NAME);
             MotherMentorProfileResultForm.prepare(form, this, motherId, sample.getStage(),
-                    sample.getTestDate(), sample.getState(), entry.getAnswers());
+                    sample.getTestDate(), sample.getState(), entry.getAnswers(), sample.getPriorArtAnswer());
             if (sample.hasSiblings()) {
                 form.put(MotherMentorDeliveryChildren.NUMBER, sample.getChildNumber());
                 JSONObject step = form.getJSONObject("step1");
@@ -271,7 +271,7 @@ public class MotherMentorTestResultsActivity extends SecuredActivity {
             retryForm(form, dateError);
             return;
         }
-        if (!answers.isValid(sample, day)) {
+        if (!answers.isValid(sample, day) || !answers.isArtComplete(sample)) {
             retryForm(form, R.string.mama_results_select_answers);
             return;
         }
