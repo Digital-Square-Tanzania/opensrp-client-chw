@@ -11,6 +11,10 @@
 - Apply the same role restriction when Wateja wote opens an existing HPS client's profile. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
 - Apply Mama Kinara enrollment eligibility and the three profile actions on module profile menus, including after menu refresh. [CHW #1275](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1275)
 
+## All Clients for Mama Kinara providers
+
+- Show the applicable Mother Mentor tag and open its profile for Mama Kinara providers. Open the standard independent or household profile when the client has no applicable Mother Mentor enrollment. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+
 ## PMTCT enrollment wording
 
 - Show “PMTCT Services Enrolment” in English and “Usajili wa huduma za PMTCT” in Kiswahili on member menus and the enrollment wizard. Use a single PMTCT action in the household member menu. [CHW #1271](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1271)

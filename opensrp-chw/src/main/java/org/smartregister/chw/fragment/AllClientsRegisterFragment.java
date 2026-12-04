@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 
 import org.smartregister.chw.R;
 import org.smartregister.chw.activity.AllClientsRegisterActivity;
+import org.smartregister.chw.activity.MotherMentorProfileActivity;
 import org.smartregister.chw.core.fragment.CoreAllClientsRegisterFragment;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.ayp.dao.AypDao;
@@ -18,6 +19,7 @@ import org.smartregister.chw.model.FamilyDetailsModel;
 import org.smartregister.chw.mothermentor.dao.MotherMentorPartnerFollowUpDao;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.provider.OpdRegisterProvider;
+import org.smartregister.chw.util.AllClientsRegisterClassification;
 import org.smartregister.chw.util.AllClientsUtils;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.cursoradapter.RecyclerViewPaginatedAdapter;
@@ -42,35 +44,35 @@ public class AllClientsRegisterFragment extends CoreAllClientsRegisterFragment {
     protected void goToClientDetailActivity(@NonNull CommonPersonObjectClient commonPersonObjectClient) {
 
         Activity activity = getActivity();
-        if (activity instanceof AllClientsRegisterActivity) {
-            AllClientsRegisterActivity registerActivity = (AllClientsRegisterActivity) activity;
-            if (registerActivity.isClientPickerMode()) {
-                String selectedBaseEntityId = commonPersonObjectClient.getCaseId();
-                if (TextUtils.isEmpty(selectedBaseEntityId)) {
-                    selectedBaseEntityId = commonPersonObjectClient.entityId();
-                }
-                Intent data = new Intent();
-                data.putExtra(Constants.INTENT_KEY.BASE_ENTITY_ID, selectedBaseEntityId);
-                data.putExtra(org.smartregister.chw.util.Constants.EXTRA_EXISTING_HEAD_CLIENT, commonPersonObjectClient);
-                activity.setResult(Activity.RESULT_OK, data);
-                activity.finish();
-                return;
-            }
-        }
-
         String baseEntityId = commonPersonObjectClient.getCaseId();
         if (TextUtils.isEmpty(baseEntityId)) {
             baseEntityId = commonPersonObjectClient.entityId();
         }
-        boolean isAypClient = !TextUtils.isEmpty(baseEntityId)
-                && (AypDao.isRegisteredForAypInSchoolServices(baseEntityId)
-                || AypDao.isRegisteredForAypParentalServices(baseEntityId));
+        if (isClientPicker(activity)) {
+            Intent data = new Intent();
+            data.putExtra(Constants.INTENT_KEY.BASE_ENTITY_ID, baseEntityId);
+            data.putExtra(org.smartregister.chw.util.Constants.EXTRA_EXISTING_HEAD_CLIENT, commonPersonObjectClient);
+            activity.setResult(Activity.RESULT_OK, data);
+            activity.finish();
+            return;
+        }
 
-        String registerType = commonPersonObjectClient.getDetails().get(REGISTER_TYPE);
-        if (isAypClient && TextUtils.isEmpty(registerType)) {
-            registerType = AYP_REGISTER_TAG;
-            commonPersonObjectClient.getDetails().put(REGISTER_TYPE, registerType);
-            commonPersonObjectClient.getColumnmaps().put(OpdDbConstants.KEY.REGISTER_TYPE, registerType);
+        boolean isMamaKinara = AllClientsUtils.isMamaKinaraUser();
+        String registerType = AllClientsRegisterClassification.resolve(commonPersonObjectClient, isMamaKinara,
+                commonPersonObjectClient.getDetails().get(REGISTER_TYPE));
+        if (isMamaKinara && registerType == null) {
+            AllClientsUtils.goToGenericMemberProfile(activity, commonPersonObjectClient,
+                    FamilyDao.getFamilyDetail(commonPersonObjectClient.entityId()));
+            return;
+        }
+        if (!isMamaKinara && !TextUtils.isEmpty(baseEntityId)) {
+            boolean isAypClient = AypDao.isRegisteredForAypInSchoolServices(baseEntityId)
+                    || AypDao.isRegisteredForAypParentalServices(baseEntityId);
+            if (isAypClient && TextUtils.isEmpty(registerType)) {
+                registerType = AYP_REGISTER_TAG;
+                commonPersonObjectClient.getDetails().put(REGISTER_TYPE, registerType);
+                commonPersonObjectClient.getColumnmaps().put(OpdDbConstants.KEY.REGISTER_TYPE, registerType);
+            }
         }
 
         if (CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER.equals(registerType)) {
@@ -93,6 +95,7 @@ public class AllClientsRegisterFragment extends CoreAllClientsRegisterFragment {
             bundle.putString(Constants.INTENT_KEY.VILLAGE_TOWN, commonPersonObjectClient.getDetails().get(OpdDbConstants.KEY.HOME_ADDRESS));
         }
 
+        String motherMentorProfileId = isMamaKinara ? baseEntityId : commonPersonObjectClient.getCaseId();
         if (registerType != null) {
             switch (registerType) {
                 case CoreConstants.REGISTER_TYPE.CHILD:
@@ -133,16 +136,19 @@ public class AllClientsRegisterFragment extends CoreAllClientsRegisterFragment {
                     AllClientsUtils.goToAypProfile(this.getActivity(), commonPersonObjectClient);
                     break;
                 case CoreConstants.REGISTER_TYPE.MOTHER_MENTOR:
-                    AllClientsUtils.goToMotherMentorProfile(this.getActivity(), commonPersonObjectClient);
+                    MotherMentorProfileActivity.startMe(activity, motherMentorProfileId);
                     break;
                 case CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_IIT:
-                    AllClientsUtils.goToMotherMentorFollowUpProfile(this.getActivity(), commonPersonObjectClient, MotherMentorFollowUpType.MOTHER_IIT);
+                    MotherMentorProfileActivity.startFollowUpProfile(activity, motherMentorProfileId,
+                            MotherMentorFollowUpType.MOTHER_IIT);
                     break;
                 case CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER:
-                    AllClientsUtils.goToMotherMentorFollowUpProfile(this.getActivity(), commonPersonObjectClient, MotherMentorFollowUpType.PARTNER);
+                    MotherMentorProfileActivity.startFollowUpProfile(activity, motherMentorProfileId,
+                            MotherMentorFollowUpType.PARTNER);
                     break;
                 case CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_CHILD_EID:
-                    AllClientsUtils.goToMotherMentorFollowUpProfile(this.getActivity(), commonPersonObjectClient, MotherMentorFollowUpType.CHILD_EID);
+                    MotherMentorProfileActivity.startFollowUpProfile(activity, motherMentorProfileId,
+                            MotherMentorFollowUpType.CHILD_EID);
                     break;
                 case CoreConstants.REGISTER_TYPE.SBC:
                     AllClientsUtils.goToSbcProfile(this.getActivity(), commonPersonObjectClient);
@@ -175,10 +181,16 @@ public class AllClientsRegisterFragment extends CoreAllClientsRegisterFragment {
         }
     }
 
+    private static boolean isClientPicker(Activity activity) {
+        return activity instanceof AllClientsRegisterActivity
+                && ((AllClientsRegisterActivity) activity).isClientPickerMode();
+    }
 
     @Override
     public void initializeAdapter() {
-        OpdRegisterProvider childRegisterProvider = new OpdRegisterProvider(getActivity(), registerActionHandler, paginationViewHandler);
+        Activity activity = getActivity();
+        OpdRegisterProvider childRegisterProvider = new OpdRegisterProvider(activity, registerActionHandler,
+                paginationViewHandler, () -> !isClientPicker(activity));
         clientAdapter = new RecyclerViewPaginatedAdapter(null, childRegisterProvider, context().commonrepository(this.tablename));
         clientAdapter.setCurrentlimit(20);
         clientsView.setAdapter(clientAdapter);
