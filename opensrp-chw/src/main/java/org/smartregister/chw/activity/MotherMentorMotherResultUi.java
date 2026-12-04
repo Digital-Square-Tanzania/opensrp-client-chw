@@ -47,7 +47,7 @@ final class MotherMentorMotherResultUi {
                 executors.mainThread().execute(() -> {
                     if (request != loadVersion || profile.isFinishing() || profile.isDestroyed()
                             || !motherId.equals(profile.motherResultId())) return;
-                    bind(row, motherId, entries, today);
+                    bind(row, motherId, entries);
                     profile.showMotherClosureEditNotice(notice);
                 });
             } catch (RuntimeException error) {
@@ -70,22 +70,14 @@ final class MotherMentorMotherResultUi {
                 ? R.string.mama_results_closed_visit_today : 0;
     }
 
-    private void bind(View row, String motherId, List<Entry> entries, LocalDate day) {
+    private void bind(View row, String motherId, List<Entry> entries) {
         int count = entries.size();
         row.setVisibility(count == 0 ? View.GONE : View.VISIBLE);
         if (count == 0) return;
         TextView title = row.findViewById(org.smartregister.chw.mothermentor.R.id.mothermentor_mother_test_results_title);
         TextView subtitle = row.findViewById(org.smartregister.chw.mothermentor.R.id.mothermentor_mother_test_results_subtitle);
         title.setText(profile.getResources().getQuantityText(R.plurals.mama_results_title, count));
-        StringBuilder label = new StringBuilder(profile.getResources()
-                .getQuantityText(R.plurals.mama_results_subtitle, count));
-        for (Entry entry : entries) {
-            if (!entry.isRecorded() && entry.getSample().isOverdue(day)) {
-                label.append("\n").append(MotherMentorTestResultsActivity.testLabel(profile, entry.getSample()))
-                        .append(" · ").append(profile.getString(R.string.mama_results_overdue));
-            }
-        }
-        subtitle.setText(label);
+        subtitle.setText(profile.getResources().getQuantityText(R.plurals.mama_results_subtitle, count));
         row.setOnClickListener(view -> MotherMentorTestResultsActivity.startMe(profile, motherId));
     }
 }

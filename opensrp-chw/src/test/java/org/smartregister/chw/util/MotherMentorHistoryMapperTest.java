@@ -782,16 +782,16 @@ public class MotherMentorHistoryMapperTest {
     }
 
     @Test @Config(qualifiers = "en")
-    public void linkedChildResultAndReceiptDateAreShownOnTheOriginalVisitInEnglish() {
-        assertLinkedChildResult("Negative", "Date results were received at the facility");
+    public void linkedChildResultAndTestDateRemainOnTheOriginalVisitInEnglish() {
+        assertLinkedChildResult("Negative");
     }
 
     @Test @Config(qualifiers = "sw")
-    public void linkedChildResultAndReceiptDateAreShownOnTheOriginalVisitInSwahili() {
-        assertLinkedChildResult("Hasi", "Tarehe majibu yalipopokelewa kituoni");
+    public void linkedChildResultAndTestDateRemainOnTheOriginalVisitInSwahili() {
+        assertLinkedChildResult("Hasi");
     }
 
-    private void assertLinkedChildResult(String result, String dateLabel) {
+    private void assertLinkedChildResult(String result) {
         Visit visit = visit(MotherMentorFollowUpType.CHILD_EID.getEventType());
         answer(visit, DBConstants.KEY.CHILD_EID_FOLLOW_UP_SCHEMA, "3", "");
         answer(visit, DBConstants.KEY.MAMA_HEI_TEST_DATE, "2026-11-01", "");
@@ -803,9 +803,7 @@ public class MotherMentorHistoryMapperTest {
                 row(rows, DBConstants.KEY.MAMA_HEI_TEST_DATE).getValues());
         assertEquals(Collections.singletonList(result),
                 row(rows, DBConstants.KEY.MTOTO_RECEIVED_RESULT).getValues());
-        Row received = row(rows, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE);
-        assertEquals(dateLabel, received.getLabel());
-        assertEquals(Collections.singletonList("13-11-2026"), received.getValues());
+        assertFalse(keys(rows).contains(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
     }
 
     private void assertChildHeiHistory(String bfLabel, String bfValue, String agreementLabel, String agreementValue) {

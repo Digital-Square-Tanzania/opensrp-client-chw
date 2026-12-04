@@ -1,7 +1,5 @@
 package org.smartregister.chw.activity;
 
-import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE;
-
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -152,7 +150,6 @@ public class MotherMentorTestResultsActivity extends SecuredActivity {
             content.addView(empty);
             return;
         }
-        LocalDate today = LocalDate.now();
         for (Entry item : entries) {
             View row = getLayoutInflater().inflate(R.layout.mothermentor_test_result_row, content, false);
             String type = testLabel(this, item.getSample());
@@ -163,10 +160,8 @@ public class MotherMentorTestResultsActivity extends SecuredActivity {
                 summary += "\n" + field(R.string.mama_results_result, answerLabel(this, item.getAnswers().getResult()));
                 note.setText(R.string.mama_results_edit_today);
                 note.setVisibility(View.VISIBLE);
-            } else if (item.getSample().isOverdue(today)) {
-                note.setText(R.string.mama_results_overdue);
-                note.setTextColor(getResources().getColor(R.color.alert_urgent_red));
-                note.setVisibility(View.VISIBLE);
+            } else {
+                summary += "\n" + field(R.string.mama_results_result, answerLabel(this, "pending"));
             }
             ((TextView) row.findViewById(R.id.mama_results_summary)).setText(summary);
             Button action = row.findViewById(R.id.mama_results_action);
@@ -253,24 +248,17 @@ public class MotherMentorTestResultsActivity extends SecuredActivity {
                 boolean needsChildIdentity = outcome == TerminalOutcome.CHILD_CONFIRMED_POSITIVE
                         && MotherMentorMotherResultEvent.needsChildIdentity(database(), motherId, sample);
                 executors.mainThread().execute(() -> reviewAnswers(
-                        entry, form, values, day, answers, outcome, closure, needsChildIdentity));
+                        entry, form, day, answers, outcome, closure, needsChildIdentity));
             } catch (Exception error) {
                 failedToLoad(error);
             }
         });
     }
 
-    private void reviewAnswers(Entry entry, JSONObject form, Map<String, String> values, LocalDate day,
-
+    private void reviewAnswers(Entry entry, JSONObject form, LocalDate day,
             Answers answers, TerminalOutcome outcome, MotherMentorMotherClosure closure, boolean needsChildIdentity) {
         if (isFinishing() || isDestroyed()) return;
         PendingTest sample = entry.getSample();
-        int dateError = MotherMentorChildEidResultForm.receiptDateError(values, sample.getTestDate());
-        if (dateError != 0) {
-            MotherMentorMotherChildUtils.put(form, MTOTO_RESULT_RECEIVED_DATE, "");
-            retryForm(form, dateError);
-            return;
-        }
         if (!answers.isValid(sample, day) || !answers.isArtComplete(sample)) {
             retryForm(form, R.string.mama_results_select_answers);
             return;

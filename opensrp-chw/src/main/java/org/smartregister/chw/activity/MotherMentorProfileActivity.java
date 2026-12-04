@@ -834,13 +834,6 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                 return;
             }
             Map<String, String> answers = MotherMentorMotherChildUtils.values(form);
-            int dateError = MotherMentorChildEidResultForm.receiptDateError(
-                    answers, sample.getSampleDate(), sample.getConfirmationSampleDate());
-            if (dateError != 0) {
-                MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "");
-                childProfileExecutors.mainThread().execute(() -> retryChildEidResult(form, source, dateError));
-                return;
-            }
             LocalDate day = LocalDate.now();
             if (!MotherMentorChildEidResultEvent.validate(db, sample, answers, day)) {
                 childProfileExecutors.mainThread().execute(() -> retryChildEidResult(form, source,

@@ -21,6 +21,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorAwaitedResults;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildArt;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUi;
+import org.smartregister.chw.mothermentor.util.MotherMentorResultReceipt;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
 import org.smartregister.chw.mothermentor.util.MotherMentorHouseholdClosureLabels;
@@ -222,12 +223,6 @@ public final class MotherMentorHistoryMapper {
             String confirmationTitle = context.getString(org.smartregister.chw.mothermentor.R.string.mothermentor_awaited_confirmation_result);
             addAwaitedOutcome(rows, child, stage, MotherMentorAwaitedResults.CONFIRMATION,
                     prefix + (result.isEmpty() ? resultLabel + " · " : "") + confirmationTitle, confirmation);
-            String receipt = awaitedKey(child, stage, MotherMentorAwaitedResults.RECEIPT);
-            List<String> dates = values(new Field(receipt, "", false, true), recorded.get(receipt));
-            if (!dates.isEmpty()) {
-                rows.add(new Row(receipt, prefix + name + " · "
-                        + context.getString(org.smartregister.chw.mothermentor.R.string.mothermentor_awaited_receipt), dates, false));
-            }
         }
     }
 
@@ -585,6 +580,7 @@ public final class MotherMentorHistoryMapper {
         Map<String, List<VisitDetail>> result = new LinkedHashMap<>();
         for (Map.Entry<String, List<VisitDetail>> entry : details.entrySet()) {
             String key = canonicalKey(entry.getKey());
+            if (MotherMentorResultReceipt.isHistoricalField(key)) continue;
             if (!result.containsKey(key)
                     || (hasAnswer(entry.getValue())
                             && (!hasAnswer(result.get(key)) || key.equals(entry.getKey())))) {

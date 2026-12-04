@@ -29,7 +29,7 @@ import java.util.Map;
 public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHistoryInteractor {
     private static final Gson GSON = new Gson();
     private static final List<String> CHILD_EID_RESULT_FIELDS = Arrays.asList(
-            DBConstants.KEY.MTOTO_RECEIVED_RESULT, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE,
+            DBConstants.KEY.MTOTO_RECEIVED_RESULT,
             DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT,
             DBConstants.KEY.CHILD_ART_STARTED);
     private final MotherMentorFollowUpType followUpType;

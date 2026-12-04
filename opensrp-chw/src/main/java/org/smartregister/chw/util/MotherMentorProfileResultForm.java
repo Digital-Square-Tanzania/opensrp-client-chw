@@ -6,7 +6,6 @@ import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_CONF
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_PENDING_TEST;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_PENDING_TEST_DATE;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RECEIVED_RESULT;
-import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.MTOTO_RUFAA_STATE_BEFORE;
 import static org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils.field;
 import static org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils.put;
@@ -64,9 +63,6 @@ public final class MotherMentorProfileResultForm {
             put(form, MTOTO_CONFIRMATORY_TEST_DONE, saved.getConfirmationDone());
             put(form, MTOTO_CONFIRMATORY_RESULT, saved.getConfirmationResult());
         }
-        if (saved.getReceivedDate() != null) {
-            put(form, MTOTO_RESULT_RECEIVED_DATE, saved.getReceivedDate().toString("dd-MM-yyyy"));
-        }
     }
 
     public static boolean matches(JSONObject form, Map<String, String> values, String motherId, PendingTest sample) {
@@ -79,10 +75,10 @@ public final class MotherMentorProfileResultForm {
     }
 
     public static Answers readAnswers(Map<String, String> values, boolean confirmation) {
-        LocalDate receipt = MotherMentorHeiSchedule.parseDate(values.get(MTOTO_RESULT_RECEIVED_DATE));
         if (confirmation) return Answers.confirmation(values.get(MTOTO_CONFIRMATORY_TEST_DONE),
-                values.get(MTOTO_CONFIRMATORY_RESULT), receipt);
-        return new Answers(values.get(MTOTO_RECEIVED_RESULT), receipt,
-                values.get(MTOTO_CONFIRMATORY_TEST_DONE), values.get(MTOTO_CONFIRMATORY_RESULT), values.get(CHILD_ART_STARTED));
+                values.get(MTOTO_CONFIRMATORY_RESULT), null);
+        return new Answers(values.get(MTOTO_RECEIVED_RESULT), null,
+                values.get(MTOTO_CONFIRMATORY_TEST_DONE), values.get(MTOTO_CONFIRMATORY_RESULT),
+                values.get(CHILD_ART_STARTED));
     }
 }

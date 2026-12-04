@@ -304,9 +304,6 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
         int padding = (int) (20 * context.getResources().getDisplayMetrics().density + 0.5f);
         summary.setPaddingRelative(padding, 0, padding, 0);
         String text = resultDate(context, R.string.mama_results_date, entry.getSample().getTestDate());
-        if (entry.getAnswers().getReceivedDate() != null) {
-            text += "\n" + resultDate(context, R.string.mama_results_received, entry.getAnswers().getReceivedDate());
-        }
         String art = entry.getAnswers().getArtAnswer();
         if (!art.isEmpty()) {
             text += "\n" + context.getString(R.string.mama_results_field_value,

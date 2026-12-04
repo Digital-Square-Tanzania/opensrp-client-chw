@@ -333,7 +333,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     @Test
     @Config(qualifiers = "sw")
-    public void awaitedResultAndReceiptAppearInsideTheVisitThatRecordedThem() {
+    public void awaitedResultAppearsInHistoryWithoutTheHistoricalReceipt() {
         Visit visit = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
         String basis = "mama_child_2_mama_awaited_six_weeks_";
         add(visit, basis + "received", "yes", "");
@@ -347,10 +347,9 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         TextView result = details.findViewWithTag(basis + "result");
         TextView receipt = details.findViewWithTag(basis + "receipt");
         assertNotNull(result);
-        assertNotNull(receipt);
+        assertNull(receipt);
         assertTrue(result.getText().toString().contains("Mtoto wa 2"));
         assertTrue(result.getText().toString().contains("Hasi"));
-        assertTrue(receipt.getText().toString().contains("Tarehe majibu yalipopokelewa kituoni"));
         assertNull(details.findViewWithTag("mama_child_1_mama_awaited_at_birth_result"));
     }
 
@@ -386,7 +385,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         assertTrue(title.getText().toString().contains("Kipimo cha uthibitisho"));
         assertTrue(title.getText().toString().contains("Miezi 3 baada ya kuacha kunyonya"));
         assertTrue(title.getText().toString().contains("Hasi"));
-        assertResultDates(corrected, testDate, confirmationReceipt, today);
+        assertResultDates(corrected, testDate, today);
         LinearLayout correctedDetails = corrected.findViewById(R.id.visit_details_layout);
         TextView correctedSummary = (TextView) correctedDetails.getChildAt(0);
         assertTrue(correctedSummary.getText().toString().contains("Yamehaririwa"));
@@ -402,7 +401,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         View original = cards.getChildAt(2);
         TextView originalTitle = original.findViewById(R.id.type_of_service);
         assertTrue(originalTitle.getText().toString().contains("Chanya"));
-        assertResultDates(original, testDate, screeningReceipt, today.minusDays(2));
+        assertResultDates(original, testDate, today.minusDays(2));
         assertEquals(View.GONE, edit(original).getVisibility());
     }
 
@@ -422,12 +421,11 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         return entry;
     }
 
-    private void assertResultDates(View card, LocalDate test, LocalDate receipt, LocalDate recorded) {
+    private void assertResultDates(View card, LocalDate test, LocalDate recorded) {
         LinearLayout details = card.findViewById(R.id.visit_details_layout);
         String summary = ((TextView) details.getChildAt(0)).getText().toString();
         assertTrue(summary.contains("Tarehe ya Kipimo: " + MotherMentorTestResultsActivity.dateLabel(test)));
-        assertTrue(summary.contains("Tarehe majibu yalipopokelewa kituoni: "
-                + MotherMentorTestResultsActivity.dateLabel(receipt)));
+        assertFalse(summary.contains("Tarehe majibu yalipopokelewa kituoni"));
         assertTrue(summary.contains("Tarehe ya kurekodi: " + MotherMentorTestResultsActivity.dateLabel(recorded)));
     }
 

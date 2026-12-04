@@ -20,7 +20,6 @@
     <string name="mama_results_select_answers">Chagua majibu na ujibu maswali yote ya uthibitisho yanayohitajika.</string>
     <string name="mama_results_date">Tarehe ya Kipimo</string>
     <string name="mama_results_type">Aina ya Kipimo</string>
-    <string name="mama_results_received">Tarehe majibu yalipopokelewa kituoni</string>
     <string name="mama_results_recorded">Tarehe ya kurekodi</string>
     <string name="mama_results_question">Majibu ya kipimo cha %1$s</string>
     <string name="mama_results_result">Majibu</string>
@@ -32,7 +31,6 @@
     <string name="mama_results_week_six">Wiki 6</string>
     <string name="mama_results_month_nine">Miezi 9</string>
     <string name="mama_results_month_eighteen">Miezi 18</string>
-    <string name="mama_results_overdue">⚠ Majibu yamechelewa</string>
     <string name="mama_results_page">Ukurasa 1 ya 1</string>
     <string name="mama_results_edited">Yamehaririwa</string>
     <string name="mama_results_no_entries">Hakuna majibu ya kurekodi au kuhariri.</string>

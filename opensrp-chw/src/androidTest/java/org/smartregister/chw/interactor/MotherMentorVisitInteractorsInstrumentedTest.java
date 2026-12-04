@@ -1,10 +1,8 @@
 package org.smartregister.chw.interactor;
 
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom;
-import static androidx.test.espresso.matcher.ViewMatchers.withResourceName;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static org.junit.Assert.*;
 import static org.smartregister.chw.mothermentor.util.DBConstants.KEY.*;
@@ -241,7 +239,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 }
             }
             MotherMentorAwaitedResults.append(context, form, Arrays.asList(birth, routine),
-                    java.util.Collections.emptyMap(), day);
+                    java.util.Collections.emptyMap());
 
             String birthQuestion = MotherMentorAwaitedResults.key(Stage.AT_BIRTH, MotherMentorAwaitedResults.RECEIVED);
             String routineQuestion = MotherMentorAwaitedResults.key(Stage.SIX_WEEKS, MotherMentorAwaitedResults.RECEIVED);
@@ -264,21 +262,20 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 });
                 select(activity, routineQuestion, "yes");
                 select(activity, result, "negative");
-                onMain(() -> assertSaveBlocked(activity, receipt));
-                setDate(activity, receipt, day);
+                onMain(() -> assertNull(visibleDate(activity, receipt)));
                 save(activity, child);
             });
             Map<String, String> saved = MotherMentorMotherChildUtils.values(new JSONObject(child.getJsonPayload()));
             assertEquals("no", saved.get(birthQuestion));
             assertEquals("negative", saved.get(result));
-            assertEquals(day.toString("dd-MM-yyyy"), saved.get(receipt));
+            assertFalse(saved.containsKey(receipt));
         } finally {
             LangUtils.saveLanguage(context, original);
         }
     }
 
     @Test
-    public void mamaKadiRequiresReceiptDatesOnlyForAvailableTestResults() throws Exception {
+    public void mamaKadiSavesBirthAndRoutineTestsWithoutReceiptDates() throws Exception {
         String originalLanguage = LangUtils.getLanguage(context);
         LangUtils.saveLanguage(context, "sw");
         useLanguage("sw");
@@ -304,19 +301,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 setDate(activity, MAMA_BIRTH_TEST_DATE, birthSample);
                 onMain(() -> assertNull(visibleDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE)));
                 select(activity, MAMA_BIRTH_TEST_RESULT, "negative");
-                onMain(() -> assertSaveBlocked(activity, MAMA_BIRTH_TEST_RECEIVED_DATE));
-                setDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE, dob);
-                onMain(() -> assertEquals("Tarehe ya kupokea majibu haiwezi kuwa kabla ya tarehe ya kipimo",
-                        visibleDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE).getError().toString()));
-                setDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE, today.plusDays(1));
-                onMain(() -> assertEquals("Weka tarehe sahihi ya kupokea majibu ambayo haipo katika siku zijazo",
-                        visibleDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE).getError().toString()));
-                setDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE, birthSample);
-                select(activity, MAMA_BIRTH_TEST_RESULT, "pending");
                 onMain(() -> assertNull(visibleDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE)));
-                select(activity, MAMA_BIRTH_TEST_RESULT, "negative");
-                onMain(() -> assertSaveBlocked(activity, MAMA_BIRTH_TEST_RECEIVED_DATE));
-                setDate(activity, MAMA_BIRTH_TEST_RECEIVED_DATE, birthSample);
 
                 select(activity, MAMA_HEI_TEST_DONE, "yes");
                 setDate(activity, MAMA_HEI_TEST_DATE, today.minusDays(1));
@@ -329,14 +314,6 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 select(activity, MAMA_HEI_CONFIRMATORY_TEST_DONE, "no");
                 onMain(() -> assertNull(visibleRadio(activity.getWindow().getDecorView(),
                         MAMA_HEI_CONFIRMATORY_RESULT, "pending")));
-                onMain(() -> assertSaveBlocked(activity, MAMA_HEI_TEST_RECEIVED_DATE));
-                setDate(activity, MAMA_HEI_TEST_RECEIVED_DATE, today.plusDays(1));
-                onMain(() -> assertEquals("Weka tarehe sahihi ya kupokea majibu ambayo haipo katika siku zijazo",
-                        visibleDate(activity, MAMA_HEI_TEST_RECEIVED_DATE).getError().toString()));
-                setDate(activity, MAMA_HEI_TEST_RECEIVED_DATE, today.minusDays(2));
-                onMain(() -> assertEquals("Tarehe ya kupokea majibu haiwezi kuwa kabla ya tarehe ya kipimo",
-                        visibleDate(activity, MAMA_HEI_TEST_RECEIVED_DATE).getError().toString()));
-                setDate(activity, MAMA_HEI_TEST_RECEIVED_DATE, today);
                 select(activity, MAMA_HEI_TEST_RESULT, "pending");
                 onMain(() -> {
                     assertNull(visibleDate(activity, MAMA_HEI_TEST_RECEIVED_DATE));
@@ -344,14 +321,14 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 });
                 select(activity, MAMA_HEI_TEST_RESULT, "negative");
                 onMain(() -> assertFalse(showsFollowUpPrompt(activity)));
-                onMain(() -> assertSaveBlocked(activity, MAMA_HEI_TEST_RECEIVED_DATE));
-                setDate(activity, MAMA_HEI_TEST_RECEIVED_DATE, today);
                 save(activity, child);
             });
             completed(child);
             Map<String, String> answers = MotherMentorMotherChildUtils.values(new JSONObject(child.getJsonPayload()));
-            assertEquals(dob.plusDays(1).toString("dd-MM-yyyy"), answers.get(MAMA_BIRTH_TEST_RECEIVED_DATE));
-            assertEquals(today.toString("dd-MM-yyyy"), answers.get(MAMA_HEI_TEST_RECEIVED_DATE));
+            assertEquals(dob.plusDays(1).toString("dd-MM-yyyy"), answers.get(MAMA_BIRTH_TEST_DATE));
+            assertEquals(today.minusDays(1).toString("dd-MM-yyyy"), answers.get(MAMA_HEI_TEST_DATE));
+            assertFalse(answers.containsKey(MAMA_BIRTH_TEST_RECEIVED_DATE));
+            assertFalse(answers.containsKey(MAMA_HEI_TEST_RECEIVED_DATE));
         } finally {
             LangUtils.saveLanguage(context, originalLanguage);
         }
@@ -365,7 +342,6 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 LangUtils.saveLanguage(context, language);
                 useLanguage(language);
                 LocalDate sample = LocalDate.now().minusDays(42);
-                LocalDate receipt = LocalDate.now().minusDays(2);
                 JSONObject form = profileResultForm(Stage.AT_BIRTH, sample,
                         MotherMentorChildEidReturnVisit.AWAITING_RESULT, null);
                 AtomicReference<Map<String, String>> submitted = new AtomicReference<>();
@@ -375,26 +351,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                         assertSaveBlocked(wizard, MTOTO_RECEIVED_RESULT);
                     });
                     select(wizard, MTOTO_RECEIVED_RESULT, "negative");
-                    onMain(() -> assertSaveBlocked(wizard, MTOTO_RESULT_RECEIVED_DATE));
-                    if ("sw".equals(language)) {
-                        onMain(() -> assertTrue(visibleDate(wizard, MTOTO_RESULT_RECEIVED_DATE).performClick()));
-                        onView(withResourceName("date_picker")).check((view, missing) -> {
-                            assertNotNull(view);
-                            DatePicker picker = (DatePicker) view;
-                            assertEquals(sample, new LocalDate(picker.getMinDate()));
-                            assertEquals(LocalDate.now(), new LocalDate(picker.getMaxDate()));
-                        });
-                        pressBack();
-
-                        Map<String, String> invalid = new HashMap<>();
-                        invalid.put(MTOTO_RESULT_RECEIVED_DATE, sample.minusDays(1).toString());
-                        assertEquals("Tarehe ya kupokea majibu haiwezi kuwa kabla ya tarehe ya kipimo",
-                                wizard.getString(MotherMentorChildEidResultForm.receiptDateError(invalid, sample)));
-                        invalid.put(MTOTO_RESULT_RECEIVED_DATE, LocalDate.now().plusDays(1).toString());
-                        assertEquals("Weka tarehe sahihi ya kupokea majibu ambayo haipo katika siku zijazo",
-                                wizard.getString(MotherMentorChildEidResultForm.receiptDateError(invalid, sample)));
-                    }
-                    setDate(wizard, MTOTO_RESULT_RECEIVED_DATE, receipt);
+                    onMain(() -> assertNull(visibleDate(wizard, MTOTO_RESULT_RECEIVED_DATE)));
                     submitted.set(saveProfileResult(wizard));
                 });
                 Map<String, String> returned = submitted.get();
@@ -402,7 +359,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 assertEquals(sample.toString(), returned.get(MTOTO_PENDING_TEST_DATE));
                 Answers answers = MotherMentorProfileResultForm.readAnswers(returned, false);
                 assertEquals("negative", answers.getResult());
-                assertEquals(receipt, answers.getReceivedDate());
+                assertNull(answers.getReceivedDate());
             }
         } finally {
             LangUtils.saveLanguage(context, original);
@@ -428,10 +385,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     RadioButton saved = visibleRadio(root, MTOTO_CONFIRMATORY_RESULT, "negative");
                     assertNotNull(saved);
                     assertTrue(saved.isChecked());
-                    EditText field = visibleDate(wizard, MTOTO_RESULT_RECEIVED_DATE);
-                    assertNotNull(field);
-                    assertEquals(receipt.toString("dd-MM-yyyy"),
-                            field.getTag(com.vijay.jsonwizard.R.id.locale_independent_value));
+                    assertNull(visibleDate(wizard, MTOTO_RESULT_RECEIVED_DATE));
                     visibleRadio(root, MTOTO_CONFIRMATORY_RESULT, "positive").performClick();
                     wizard.onBackPressed();
                 });
@@ -443,7 +397,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
             Map<String, String> returned = submitted.get();
             Answers answers = MotherMentorProfileResultForm.readAnswers(returned, true);
             assertEquals("negative", answers.getResult());
-            assertEquals(receipt, answers.getReceivedDate());
+            assertNull(answers.getReceivedDate());
             assertEquals(sample.toString(), returned.get(MTOTO_PENDING_TEST_DATE));
             assertEquals(MotherMentorChildEidReturnVisit.AWAITING_CONFIRM, returned.get(MTOTO_RUFAA_STATE_BEFORE));
         } finally {
@@ -487,7 +441,6 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     assertNull(visibleRadio(root, MAMA_HEI_CONFIRMATORY_RESULT, "pending"));
                 });
                 select(activity, MAMA_HEI_CONFIRMATORY_TEST_DONE, "no");
-                setDate(activity, MAMA_HEI_TEST_RECEIVED_DATE, day);
                 save(activity, child);
             });
             completed(attendance);
@@ -498,7 +451,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
     }
 
     @Test
-    public void mamaKadiStandaloneConfirmationUsesBothQuestionsAndKeepsReceiptValidation() throws Exception {
+    public void mamaKadiStandaloneConfirmationUsesBothQuestionsWithoutAReceiptDate() throws Exception {
         String original = LangUtils.getLanguage(context);
         try {
             LangUtils.saveLanguage(context, "sw");
@@ -513,28 +466,18 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     select(wizard, MTOTO_CONFIRMATORY_TEST_DONE, "yes");
                     onMain(() -> assertSaveBlocked(wizard, MTOTO_CONFIRMATORY_RESULT));
                     if (stage == Stage.AT_BIRTH) {
-                        select(wizard, MTOTO_CONFIRMATORY_RESULT, "negative");
-                        setDate(wizard, MTOTO_RESULT_RECEIVED_DATE, day);
-                        select(wizard, MTOTO_CONFIRMATORY_RESULT, "pending");
-                        onMain(() -> assertNull(visibleDate(wizard, MTOTO_RESULT_RECEIVED_DATE)));
-                        select(wizard, MTOTO_CONFIRMATORY_RESULT, "negative");
-                        onMain(() -> assertSaveBlocked(wizard, MTOTO_RESULT_RECEIVED_DATE));
                         select(wizard, MTOTO_CONFIRMATORY_RESULT, "pending");
                     } else {
                         onMain(() -> assertNull(visibleRadio(wizard.getWindow().getDecorView(),
                                 MTOTO_CONFIRMATORY_RESULT, "pending")));
                         select(wizard, MTOTO_CONFIRMATORY_RESULT, "negative");
-                        onMain(() -> assertSaveBlocked(wizard, MTOTO_RESULT_RECEIVED_DATE));
-                        setDate(wizard, MTOTO_RESULT_RECEIVED_DATE, day);
                     }
                     submitted.set(saveProfileResult(wizard));
                 });
                 Map<String, String> returned = submitted.get();
                 assertEquals(stage == Stage.AT_BIRTH ? "pending" : "negative",
                         returned.get(MTOTO_CONFIRMATORY_RESULT));
-                if (stage == Stage.EIGHTEEN_MONTHS) {
-                    assertEquals(day, MotherMentorProfileResultForm.readAnswers(returned, true).getReceivedDate());
-                }
+                assertFalse(returned.containsKey(MTOTO_RESULT_RECEIVED_DATE));
             }
         } finally {
             LangUtils.saveLanguage(context, original);

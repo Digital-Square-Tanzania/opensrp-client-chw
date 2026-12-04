@@ -779,6 +779,38 @@ public class MotherMentorReportObjectTest {
     }
 
     @Test
+    public void removingFacilityReceiptDatesKeepsTheAprilChildTestCounts() throws Exception {
+        primary("mama", "Female", "1996-01-01");
+        motherVisit("new-mama", "mama", "2026-04-15", "new", "");
+        eid("six-week-child", "Male", "2026-03-01");
+        eid("nine-month-child", "Female", "2025-07-01");
+        eid("final-positive-child", "Female", "2024-10-01");
+        eid("final-negative-child", "Male", "2024-10-01");
+        followUpTest("six-weeks", "six-week-child", "2026-04-15", "six_weeks", "2026-04-13", "yes", "negative");
+        followUpTest("nine-months", "nine-month-child", "2026-05-03", "nine_months", "2026-04-30", "yes", "negative");
+        followUpTest("final-positive", "final-positive-child", "2026-04-18", "eighteen_months", "2026-04-17", "yes", "positive");
+        followUpTest("final-negative", "final-negative-child", "2026-04-18", "eighteen_months", "2026-04-17", "yes", "negative");
+        detail("six-weeks", DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-04-15");
+        detail("nine-months", DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-05-02");
+        detail("final-positive", DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-04-18");
+        detail("final-negative", DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-04-18");
+
+        JSONObject withReceiptDates = report.getIndicatorData();
+        database.delete("visit_details", "visit_key = ?", new String[]{DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE});
+        JSONObject withoutReceiptDates = report.getIndicatorData();
+        for (String key : Arrays.asList("mm-1", "mm-8", "mm-9", "mm-10",
+                "mm-10-positive", "mm-10-negative")) {
+            assertEquals(key, withReceiptDates.getInt(key), withoutReceiptDates.getInt(key));
+        }
+        assertEquals(1, withoutReceiptDates.getInt("mm-1"));
+        assertEquals(1, withoutReceiptDates.getInt("mm-8"));
+        assertEquals(1, withoutReceiptDates.getInt("mm-9"));
+        assertEquals(2, withoutReceiptDates.getInt("mm-10"));
+        assertEquals(1, withoutReceiptDates.getInt("mm-10-positive"));
+        assertEquals(1, withoutReceiptDates.getInt("mm-10-negative"));
+    }
+
+    @Test
     public void finalTestOutcomesBreakDownBothSexesAndSumToTheTotal() throws Exception {
         for (String[] item : new String[][]{
                 {"a", "Male", "positive"}, {"b", "Female", "positive"},
