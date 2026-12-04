@@ -476,6 +476,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             if (negativeScreening) {
                 assertTrue(state.isClosed());
                 assertEquals("tested_negative", state.getClosedStatus());
+                assertEquals(resultDay.toString(), state.getClosedDate());
                 assertNull(state.getPendingSample());
                 try (Cursor visits = data.rawQuery("SELECT visit_id FROM visits WHERE base_entity_id = ?",
                         new String[] {childId})) {
@@ -510,8 +511,14 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             LinearLayout cards = renderHistory(activity,
                     new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, childId),
                     history.toArray(new Visit[0]));
-            assertEquals(1, cards.getChildCount());
-            View card = cards.getChildAt(0);
+            int resultCardIndex = 0;
+            if (negativeScreening) {
+                assertTrue(((TextView) cards.getChildAt(0)).getText().toString()
+                        .contains(resultDay.toString("dd-MM-yyyy")));
+                resultCardIndex = 1;
+            }
+            assertEquals(resultCardIndex + 1, cards.getChildCount());
+            View card = cards.getChildAt(resultCardIndex);
             assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, sampleDay.toString("dd-MM-yyyy"));
             assertVisibleHistoryValue(card, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, resultDay.toString("dd-MM-yyyy"));
             assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_RECEIVED_RESULT, negativeScreening ? negative : positive);
