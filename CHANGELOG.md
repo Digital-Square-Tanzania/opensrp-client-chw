@@ -13,6 +13,7 @@
 
 ## All Clients for Mama Kinara providers
 
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-76-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the transitive Mother Mentor enrollment lookup. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
 - Show the applicable Mother Mentor tag and open its profile for Mama Kinara providers. Open the standard independent or household profile when the client has no applicable Mother Mentor enrollment. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
 
 ## PMTCT enrollment wording
