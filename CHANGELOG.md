@@ -5,6 +5,9 @@
 - Record and confirm the date of death from the Mama Kinara profile menu, show
   it in Visit History and on closed records, and support same-day corrections.
   [CHW #1278](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1278)
+- Remove data-check notes from the monthly Mother Mentor report and show
+  sign-off only in the downloaded PDF.
+  [CHW #1282](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1282)
 
 ## Mother Mentor published dependencies — 2026-12-04
 
