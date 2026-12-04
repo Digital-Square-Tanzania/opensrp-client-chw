@@ -196,6 +196,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     assertSaveBlocked(activity, MAMA_BIRTH_TEST_DATE);
                 });
                 select(activity, MAMA_BIRTH_TEST_DONE, "no");
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 save(activity, child);
             });
             completed(child);
@@ -263,6 +264,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 select(activity, routineQuestion, "yes");
                 select(activity, result, "negative");
                 onMain(() -> assertNull(visibleDate(activity, receipt)));
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 save(activity, child);
             });
             Map<String, String> saved = MotherMentorMotherChildUtils.values(new JSONObject(child.getJsonPayload()));
@@ -321,6 +323,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 });
                 select(activity, MAMA_HEI_TEST_RESULT, "negative");
                 onMain(() -> assertFalse(showsFollowUpPrompt(activity)));
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 save(activity, child);
             });
             completed(child);
@@ -441,6 +444,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     assertNull(visibleRadio(root, MAMA_HEI_CONFIRMATORY_RESULT, "pending"));
                 });
                 select(activity, MAMA_HEI_CONFIRMATORY_TEST_DONE, "no");
+                select(activity, CHILD_ART_STARTED + "_after_" + MAMA_HEI_TEST_RESULT, "yes");
                 save(activity, child);
             });
             completed(attendance);
@@ -550,6 +554,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
             BaseMotherMentorVisitAction attendance = byForm(firstVisit, "mothermentor_visit_type");
             withWizard(attendance, activity -> {
                 select(activity, ATTENDANCE_TYPE, "new");
+                select(activity, MotherMentorDeliveryChildren.COUNT, "1");
                 save(activity, attendance);
             });
             BaseMotherMentorVisitAction child = byForm(firstVisit, "mothermentor_visit_child");
@@ -590,6 +595,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 select(activity, MAMA_CHILD_STATUS, "alive");
                 assertNeverBreastfedVisible(activity, true);
                 select(activity, MAMA_BREASTFEEDING_STATUS, "breastfeeding");
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 select(activity, MAMA_HEI_TEST_DONE, "no");
                 save(activity, startedChild);
             });
@@ -705,6 +711,7 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 onMain(() -> assertSaveBlocked(activity, MAMA_BIRTH_TEST_RESULT));
                 select(activity, MAMA_BIRTH_TEST_RESULT, "pending");
                 select(activity, MAMA_HEI_TEST_DONE, "no");
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 save(activity, child);
             });
             completed(attendance);
@@ -750,11 +757,12 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
             });
             completed(first);
             pending(second);
-            assertEquals("Mtoto wa 1 (Ke)", first.getDisplayTitle());
+            assertEquals("Mtoto wa 1 (Wa kike)", first.getDisplayTitle());
 
             withWizard(first, activity -> {
                 select(activity, MAMA_CHILD_STATUS, "alive");
                 select(activity, MAMA_BREASTFEEDING_STATUS, "breastfeeding");
+                select(activity, MAMA_CHILD_FEEDING_TYPE, "breast_milk_only");
                 select(activity, MAMA_BIRTH_TEST_DONE, "no");
                 save(activity, first);
             });
@@ -900,7 +908,8 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 actions(
                         new MotherMentorHouseholdVisitInteractor(
                                 Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES, "ec_family"),
-                        4);
+                        5);
+        answer(byForm(actions, "mothermentor_household_follow_up_status"), HOUSEHOLD_FOLLOW_UP_STATUS, "found");
         answer(
                 byForm(actions, "mothermentor_household_visit_purpose"),
                 PURPOSE_OF_VISIT,
@@ -966,6 +975,9 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                     PARTNER_NOT_FOUND_REASON_OTHER, "Component fixture explanation");
             completed(status);
             answer(status, FOLLOW_UP_STATUS, "not_found", PARTNER_NOT_FOUND_REASON, "deceased");
+            pending(status);
+            answer(status, FOLLOW_UP_STATUS, "not_found", PARTNER_NOT_FOUND_REASON, "deceased",
+                    MOTHERMENTOR_DEATH_DATE, LocalDate.now().toString("dd-MM-yyyy"));
             completed(status);
             assertTrue(byForm(map, "mothermentor_partner_follow_up_comment").isOptional());
         }
@@ -981,15 +993,15 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
             assertFalse(byForm(map, "mothermentor_partner_testing_referral").isValid());
             assertTrue(arrival.isValid());
             assertFalse(map.values().stream().anyMatch(action -> action.getFormName().endsWith("_test")));
-            answer(arrival, PARTNER_ARRIVED_AT_FACILITY, "yes");
+            answer(arrival, FOLLOW_UP_STATUS, "found", PARTNER_ARRIVED_AT_FACILITY, "yes");
             pending(arrival);
-            answer(arrival, PARTNER_ARRIVED_AT_FACILITY, "yes",
+            answer(arrival, FOLLOW_UP_STATUS, "found", PARTNER_ARRIVED_AT_FACILITY, "yes",
                     PARTNER_FACILITY_ARRIVAL_DATE, "28-10-2026");
             completed(arrival);
             BaseMotherMentorVisitAction education = byForm(map, "mothermentor_partner_education");
             assertTrue(education.isValid());
             assertTrue(education.isOptional());
-            answer(arrival, PARTNER_ARRIVED_AT_FACILITY, "no");
+            answer(arrival, FOLLOW_UP_STATUS, "found", PARTNER_ARRIVED_AT_FACILITY, "no");
             completed(arrival);
             assertFalse(education.isValid());
         }
@@ -1009,6 +1021,9 @@ public class MotherMentorVisitInteractorsInstrumentedTest {
                 completed(status);
                 pending(byForm(actions, "mothermentor_child_eid_hei"));
                 answer(status, FOLLOW_UP_STATUS, "not_found", MTOTO_NOT_FOUND_REASON, "moved_area");
+                pending(status);
+                answer(status, FOLLOW_UP_STATUS, "not_found", MTOTO_NOT_FOUND_REASON, "moved_area",
+                        FOLLOW_UP_MOVED_AREA, "Test ward");
                 completed(status);
                 assertEquals(2, actions.size());
             }

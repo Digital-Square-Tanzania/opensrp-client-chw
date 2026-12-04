@@ -309,7 +309,8 @@ public class MotherMentorVisitSyncInstrumentedTest {
         observation(observations, MotherMentorDeliveryChildren.VISITED, "1");
         for (String[] field : new String[][] {
                 {MotherMentorDeliveryChildren.SEX, "female"}, {MAMA_CHILD_STATUS, "alive"},
-                {MAMA_BREASTFEEDING_STATUS, "breastfeeding"}, {MAMA_HEI_TEST_DONE, "yes"},
+                {MAMA_BREASTFEEDING_STATUS, "breastfeeding"}, {MAMA_CHILD_FEEDING_TYPE, "breast_milk_only"},
+                {MAMA_HEI_TEST_DONE, "yes"},
                 {MAMA_HEI_TEST_TYPE, Stage.SIX_WEEKS.getCode()}, {MAMA_HEI_TEST_DATE, sampleDate.toString()},
                 {MAMA_HEI_TEST_RESULT, "pending"}}) {
             observation(observations, MotherMentorDeliveryChildren.observationKey(1, field[0]), field[1]);
@@ -358,6 +359,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         Map<String, BaseMotherMentorVisitAction> correcting = reopen.load(mother);
         setVisitAnswers(correcting, "mothermentor_visit_child", MAMA_CHILD_STATUS, "alive",
                 MAMA_TAREHE_MTOTO_ALIFARIKI, "", MAMA_BREASTFEEDING_STATUS, "breastfeeding",
+                MAMA_CHILD_FEEDING_TYPE, "breast_milk_only",
                 MAMA_HEI_TEST_DONE, "yes", MAMA_HEI_TEST_TYPE, Stage.SIX_WEEKS.getCode(),
                 MAMA_HEI_TEST_DATE, sampleDate.toString("dd-MM-yyyy"), MAMA_HEI_TEST_RESULT, "pending");
         setVisitAnswers(correcting, "mothermentor_visit_group_linkage",
