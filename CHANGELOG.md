@@ -2,12 +2,28 @@
 
 ## Unreleased
 
+- Let direct Mtoto EID enrollment choose either HEI format, with paste
+  validation and optional entry.
+  [CHW #1277](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1277)
 - Record and confirm the date of death from the Mama Kinara profile menu, show
   it in Visit History and on closed records, and support same-day corrections.
   [CHW #1278](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1278)
+- Explain three-calendar-month strike closures and allow same-day correction.
+  [CHW #1279](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1279)
+- Show each child's recorded ART answer in results and visit history.
+  [CHW #1280](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1280)
+- Keep pending child results actionable and remove receipt-date entry and
+  late-result warnings.
+  [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
 - Remove data-check notes from the monthly Mother Mentor report and show
   sign-off only in the downloaded PDF.
   [CHW #1282](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1282)
+- Restrict Mama Kinara report access to the monthly Mama Kinara report.
+  [CHW #1283](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1283)
+- Advance NACP to `1.0.0-Mother-Mentor.Beta.13` (code 73) so closure replay
+  recognizes new visits. Use Core
+  `2.2.0-MOTHER-MENTOR-ALPHA-79-UCSW-423-UAT-MOH-SNAPSHOT`.
+  [UCSW-423](https://multica.ai/ucs-workspace/issues/UCSW-423)
 
 ## Mother Mentor published dependencies — 2026-12-04
 
