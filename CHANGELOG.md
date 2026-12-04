@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Clear both direct Child EID HEI drafts when the maternal CTC answer changes.
+  [UCSW-424](https://multica.ai/ucs-workspace/issues/UCSW-424) · [CHW #1277](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1277)
+- Build NACP `1.0.0-Mother-Mentor.Beta.14` (code 74) with Core
+  `2.2.0-MOTHER-MENTOR-ALPHA-80-UCSW-429-BETA14-MOH-SNAPSHOT`.
+  [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429)
 - Open Child EID Visit History after recording a standalone ART result and
   show the sample and result-recording dates.
   [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1280](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1280) · [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
