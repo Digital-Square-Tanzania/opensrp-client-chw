@@ -12,7 +12,9 @@ import static org.mockito.ArgumentMatchers.nullable;
 
 import android.app.Activity;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.text.Spanned;
@@ -405,6 +407,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         String childId = "standalone-child";
         String otherChildId = "another-child";
         Activity activity = activity();
+        Configuration historyConfiguration = new Configuration(activity.getResources().getConfiguration());
 
         try (SQLiteDatabase data = SQLiteDatabase.create(null);
                 MockedStatic<MotherMentorLibrary> libraryInstance = Mockito.mockStatic(MotherMentorLibrary.class);
@@ -508,7 +511,8 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
                 }
             }
 
-            LinearLayout cards = renderHistory(activity,
+            Context historyContext = activity.createConfigurationContext(historyConfiguration);
+            LinearLayout cards = renderHistory(activity, historyContext,
                     new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, childId),
                     history.toArray(new Visit[0]));
             int resultCardIndex = 0;
@@ -538,7 +542,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             List<Visit> otherHistory = reopened.get();
             assertEquals(1, otherHistory.size());
             assertEquals(otherChildId, otherHistory.get(0).getBaseEntityId());
-            LinearLayout otherCards = renderHistory(activity,
+            LinearLayout otherCards = renderHistory(activity, historyContext,
                     new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, otherChildId),
                     otherHistory.toArray(new Visit[0]));
             View otherCard = otherCards.getChildAt(otherCards.getChildCount() - 1);
@@ -631,7 +635,8 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
             TextView row = (TextView) details.getChildAt(i);
             if (!key.equals(row.getTag())) continue;
             assertEquals(View.VISIBLE, row.getVisibility());
-            assertTrue(row.getText().toString().endsWith("\n" + expected + "\n"));
+            assertTrue(key + " expected " + expected + " in " + row.getText(),
+                    row.getText().toString().endsWith("\n" + expected + "\n"));
             matches++;
         }
         assertEquals(key, 1, matches);
@@ -1115,8 +1120,13 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     private LinearLayout renderHistory(Activity activity, MotherMentorMedicalHistoryActivityFlv flavor,
             Visit... visits) {
+        return renderHistory(activity, activity, flavor, visits);
+    }
+
+    private LinearLayout renderHistory(Activity activity, Context context,
+            MotherMentorMedicalHistoryActivityFlv flavor, Visit... visits) {
         View view = flavor.bindViews(activity);
-        flavor.processViewData(Arrays.asList(visits), activity);
+        flavor.processViewData(Arrays.asList(visits), context);
         return view.findViewById(org.smartregister.chw.core.R.id.linearLayoutHealthFacilityVisitDetails);
     }
 
