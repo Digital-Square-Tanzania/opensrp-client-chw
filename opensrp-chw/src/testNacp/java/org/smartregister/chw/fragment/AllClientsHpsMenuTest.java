@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
@@ -23,10 +24,13 @@ import android.view.MenuItem;
 
 import androidx.appcompat.view.menu.MenuBuilder;
 
+import net.zetetic.database.sqlcipher.SQLiteDatabase;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
@@ -41,6 +45,7 @@ import org.smartregister.chw.application.ChwApplication;
 import org.smartregister.chw.application.ChwApplicationFlv;
 import org.smartregister.chw.ayp.dao.AypDao;
 import org.smartregister.chw.cecap.dao.CecapDao;
+import org.smartregister.chw.core.application.CoreChwApplication;
 import org.smartregister.chw.core.dao.AncDao;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.dao.FamilyDao;
@@ -52,11 +57,13 @@ import org.smartregister.chw.malaria.dao.IccmDao;
 import org.smartregister.chw.model.FamilyDetailsModel;
 import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.util.Constants;
+import org.smartregister.chw.repository.MotherMentorChildEidRepository;
 import org.smartregister.chw.sbc.dao.SbcDao;
 import org.smartregister.chw.tbleprosy.dao.TbLeprosyDao;
 import org.smartregister.chw.util.LocationUtils;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.repository.AllSharedPreferences;
+import org.smartregister.repository.Repository;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -137,6 +144,29 @@ public class AllClientsHpsMenuTest {
     }
 
     @Test
+    public void mamaKinaraHpsMenuRechecksEligibilityOnPrepare() {
+        HpsMemberProfileActivity profile = openHpsProfile("PE_MAMA_KINARA");
+        MenuBuilder menu = menu(profile);
+        menu.findItem(R.id.action_cbhs_registration).setVisible(true);
+        enrollments.when(() -> MotherMentorDao.isRegisteredForMotherMentor(CLIENT_ID)).thenReturn(true);
+        CoreChwApplication core = mock(CoreChwApplication.class);
+        Repository repository = mock(Repository.class);
+        when(core.getRepository()).thenReturn(repository);
+        when(repository.getReadableDatabase()).thenReturn(mock(SQLiteDatabase.class));
+        try (MockedStatic<CoreChwApplication> app = mockStatic(CoreChwApplication.class);
+                MockedConstruction<MotherMentorChildEidRepository> childDao = mockConstruction(
+                        MotherMentorChildEidRepository.class, (dao, args) ->
+                                when(dao.canEnrollDirectChild(CLIENT_ID, true)).thenReturn(false))) {
+            app.when(CoreChwApplication::getInstance).thenReturn(core);
+            profile.onPrepareOptionsMenu(menu);
+        }
+        assertFalse(menu.findItem(R.id.action_cbhs_registration).isVisible());
+        assertFalse(menu.findItem(R.id.action_mother_mentor_enrollment).isVisible());
+        assertTrue(menu.findItem(R.id.action_mother_mentor_enroll_iit).isVisible());
+        assertProfileActions(menu);
+    }
+
+    @Test
     public void mamaKinaraHpsMenuKeepsIndependentOpenCardAndAgeGuards() {
         HpsMemberProfileActivity profile = openHpsProfile("PE_MAMA_KINARA");
         when(member.getAge()).thenReturn(9);
@@ -197,13 +227,17 @@ public class AllClientsHpsMenuTest {
     private HpsMemberProfileActivity openHpsProfile(String role) {
         rolePreferences.edit().putString(TEAM_ROLE_IDENTIFIER, role).apply();
         AllClientsRegisterActivity register = Robolectric.buildActivity(AllClientsRegisterActivity.class).get();
-        AllClientsRegisterFragment fragment = mock(AllClientsRegisterFragment.class);
-        doReturn(register).when(fragment).getActivity();
-        CommonPersonObjectClient client = new CommonPersonObjectClient(CLIENT_ID,
-                Collections.singletonMap(AllClientsRegisterFragment.REGISTER_TYPE, CoreConstants.REGISTER_TYPE.HPS),
-                "Synthetic HPS client");
-        doCallRealMethod().when(fragment).goToClientDetailActivity(client);
-        fragment.goToClientDetailActivity(client);
+        if ("PE_MAMA_KINARA".equals(role)) {
+            HpsMemberProfileActivity.startMe(register, CLIENT_ID);
+        } else {
+            AllClientsRegisterFragment fragment = mock(AllClientsRegisterFragment.class);
+            doReturn(register).when(fragment).getActivity();
+            CommonPersonObjectClient client = new CommonPersonObjectClient(CLIENT_ID,
+                    Collections.singletonMap(AllClientsRegisterFragment.REGISTER_TYPE, CoreConstants.REGISTER_TYPE.HPS),
+                    "Synthetic HPS client");
+            doCallRealMethod().when(fragment).goToClientDetailActivity(client);
+            fragment.goToClientDetailActivity(client);
+        }
 
         Intent intent = shadowOf(register).getNextStartedActivity();
         assertNotNull(intent);
