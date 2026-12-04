@@ -38,6 +38,7 @@ import org.smartregister.chw.custom_view.NavigationMenuFlv;
 import org.smartregister.chw.util.Constants;
 import org.smartregister.chw.util.ReportUtils;
 import org.smartregister.repository.AllSharedPreferences;
+import org.smartregister.util.Cache;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, shadows = MamaKinaraReportAccessTest.PrintShadow.class)
@@ -49,9 +50,12 @@ public class MamaKinaraReportAccessTest {
 
     @Before
     public void setUp() {
-        preferences = RuntimeEnvironment.getApplication().getSharedPreferences("report-role", Context.MODE_PRIVATE);
+        Application application = RuntimeEnvironment.getApplication();
+        preferences = application.getSharedPreferences("report-role", Context.MODE_PRIVATE);
         org.smartregister.Context coreContext = mock(org.smartregister.Context.class);
+        when(coreContext.applicationContext()).thenReturn(application);
         when(coreContext.allSharedPreferences()).thenReturn(new AllSharedPreferences(preferences));
+        when(coreContext.typefaceCache()).thenReturn(new Cache<>());
         CoreLibrary.reset(coreContext);
     }
 
