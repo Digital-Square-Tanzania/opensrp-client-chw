@@ -3,6 +3,7 @@ package org.smartregister.chw.sync;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.smartregister.chw.anc.util.Constants.EVENT_TYPE.DELETE_EVENT;
