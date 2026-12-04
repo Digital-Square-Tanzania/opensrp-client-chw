@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.Context;
 import android.view.View;
@@ -23,7 +24,6 @@ import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.R;
 import org.smartregister.chw.util.MarkClientAsDeceasedHelper;
-import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.util.AppExecutors;
 import org.smartregister.util.LangUtils;
 import org.robolectric.annotation.Config;
@@ -34,6 +34,10 @@ import java.util.Locale;
 import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
+import org.smartregister.chw.util.MotherMentorDeathPropagation;
+import org.joda.time.LocalDate;
+import org.robolectric.shadows.ShadowDialog;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 
 /** A stale profile or saved draft must never restart services after a finalized death. */
@@ -149,20 +153,31 @@ public class MotherMentorDeceasedProfileTest extends BaseUnitTest {
     }
 
     @Test
-    public void menuUsesStandardRemovalScreenWithTheCurrentClientsIdentity() {
+    public void menuRequiresDateBeforeOpeningConfirmation() {
         MotherMentorProfileActivity activity = profile(new Intent());
-        CommonPersonObjectClient client = new CommonPersonObjectClient("deceased-test-client", new java.util.HashMap<>(), "");
         MenuItem item = Mockito.mock(MenuItem.class);
         Mockito.when(item.getItemId()).thenReturn(R.id.action_remove_member);
         try (MockedStatic<MotherMentorDao> dao = Mockito.mockStatic(MotherMentorDao.class);
-                MockedStatic<org.smartregister.chw.core.utils.Utils> clients =
-                        Mockito.mockStatic(org.smartregister.chw.core.utils.Utils.class)) {
-            clients.when(() -> org.smartregister.chw.core.utils.Utils
-                    .getCommonPersonObjectClient("deceased-test-client")).thenReturn(client);
+                MockedStatic<MotherMentorDeathPropagation> propagation =
+                        Mockito.mockStatic(MotherMentorDeathPropagation.class);
+                MockedStatic<MotherMentorDeceasedVisitUtils> dates =
+                        Mockito.mockStatic(MotherMentorDeceasedVisitUtils.class)) {
+            dates.when(() -> MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                    Mockito.eq("deceased-test-client"), Mockito.isNull(), Mockito.isNull(), Mockito.any()))
+                    .thenReturn(LocalDate.now().minusDays(2));
+            dates.when(() -> MotherMentorDeceasedVisitUtils.validDeathDate(
+                    Mockito.anyString(), Mockito.any(), Mockito.any())).thenReturn(true);
             assertTrue(activity.onOptionsItemSelected(item));
-            Intent removal = Shadows.shadowOf(activity).getNextStartedActivityForResult().intent;
-            assertEquals(IndividualProfileRemoveActivity.class.getName(), removal.getComponent().getClassName());
-            assertEquals(client, removal.getSerializableExtra(org.smartregister.chw.util.Constants.INTENT_KEY.CHILD_COMMON_PERSON));
+            DatePickerDialog picker = (DatePickerDialog) ShadowDialog.getLatestDialog();
+            assertTrue(picker.isShowing());
+            assertEquals(LocalDate.now().toDate().getTime(), picker.getDatePicker().getMaxDate());
+            picker.getButton(DatePickerDialog.BUTTON_POSITIVE).performClick();
+            Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+            assertTrue(ShadowDialog.getLatestDialog() instanceof androidx.appcompat.app.AlertDialog);
+            propagation.verify(() -> MotherMentorDeathPropagation.recordMenuDeath(
+                    Mockito.any(), Mockito.anyString(), Mockito.any(), Mockito.anyBoolean()), Mockito.never());
+        } catch (Exception e) {
+            throw new AssertionError(e);
         }
     }
 

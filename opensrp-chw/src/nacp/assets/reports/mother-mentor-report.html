@@ -23,9 +23,7 @@
         .sub-row .indicator-cell { padding-left: 22px; font-weight: normal; }
         .not-applicable, .summary-row .not-applicable { background: #d9d9d9; }
         .unavailable { color: #4d4d4d; }
-        .legend { margin: 12px 0; font-size: 0.9rem; }
-        .legend-swatch { display: inline-block; width: 14px; height: 14px; background: #d9d9d9; border: 1px solid #666; vertical-align: middle; }
-        .signatures { margin-top: 20px; }
+        .signatures { display: none; margin-top: 20px; }
         .signatures th, .signatures td { width: 25%; text-align: left; background: #fff; }
         .signatures td { height: 30px; }
         .error { color: #9b1c1c; font-weight: bold; }
@@ -33,6 +31,7 @@
             @page { size: A3 landscape; margin: 8mm; }
             body { padding: 0; }
             .report-table { min-width: 0; }
+            .signatures { display: table; }
             th, td { padding: 3px; font-size: 7pt; }
             .indicator-cell { min-width: 0; width: 23%; }
             .value-cell { min-width: 0; }
@@ -71,13 +70,6 @@
         </thead>
         <tbody id="report_body"></tbody>
     </table>
-    <p class="legend"><span class="legend-swatch" aria-hidden="true"></span> = Haihusiki (N/A). Watoto (Ind. 7–10): WANAUME = Wavulana, WANAWAKE = Wasichana.</p>
-    <p class="legend">— = Haipatikani / Unavailable. 0 = Hakuna / None.</p>
-    <p class="legend">Ziara zilizokamilishwa pekee ndizo zinahesabiwa. / Only finalized visits are included.</p>
-    <p id="counting_notes" class="legend">Ind. 11: tumia matokeo ya tembeleo la mwisho la ufuatiliaji la mwezi kwa kila mteja. Ind. 13: kila mwenza aliyeelimishwa huhesabiwa mara moja kwenye jumla na mara moja kwa kila mada aliyofundishwa. / Indicator 11 uses each client's last follow-up outcome of the month. Indicator 13 counts each educated partner once overall and once per topic taught.</p>
-    <p class="legend">Ind. 16 huhesabu mada kwa kila shughuli. Kwa Ind. 15, 18 na 19, umri haujakusanywa. / Indicator 16 counts topics per activity. Indicators 15, 18 and 19 do not capture ages.</p>
-    <p id="coverage_note" class="legend" hidden></p>
-    <p id="unclassified_note" class="legend" hidden></p>
     <table class="signatures" aria-label="Uthibitisho wa taarifa">
         <tr><th>Jina la Mama Kinara</th><th>Tarehe</th><th>Sahihi ya Mama Kinara</th><th>Simu</th></tr>
         <tr><td>……………………………………….</td><td>……………………………………….</td><td>……………………………………….</td><td>……………………………………….</td></tr>
@@ -197,29 +189,10 @@
                     cell.title = "Haipatikani / Unavailable";
                 }
             });
-            const coverage = [];
-            [8, 9, 10, 11, 12, 13, 15, 18, 19].forEach((indicator) => {
-                const missing = values["mm-" + indicator + "-missing-records"];
-                if (missing > 0) coverage.push("Ind. " + indicator + ": rekodi " + missing + " hazina taarifa zote / records missing required data");
-            });
-            if (values["mm-7-unknown-sex"] > 0) coverage.push("Ind. 7: watoto " + values["mm-7-unknown-sex"] + " hawana jinsia iliyorekodiwa / children without recorded sex");
-            if (values["mm-15-role-visits"] > 0) coverage.push("Ind. 15: ziara " + values["mm-15-role-visits"] + " zimehesabu washiriki kwa nafasi zao / visits counted participants by role");
-            if (coverage.length) {
-                const coverageNote = document.getElementById("coverage_note");
-                coverageNote.hidden = false;
-                coverageNote.textContent = coverage.join(". ") + ".";
-            }
             if (values["query-errors"] > 0) {
                 const error = document.getElementById("report_error");
                 error.hidden = false;
                 error.textContent = "Baadhi ya taarifa hazikuweza kusomwa. / Some report data could not be read.";
-            }
-            const unclassified = [1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13].filter((indicator) => values["mm-" + indicator + "-unclassified"] > 0)
-                .map((indicator) => "kiashiria " + indicator + ": " + values["mm-" + indicator + "-unclassified"]);
-            if (unclassified.length > 0) {
-                const note = document.getElementById("unclassified_note");
-                note.hidden = false;
-                note.textContent = "Wateja wasiojumuishwa kwenye mgawanyo kwa umri/jinsi: " + unclassified.join("; ") + ".";
             }
         } catch (error) {
             const message = document.getElementById("report_error");

@@ -5,9 +5,18 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.nullable;
 
 import android.app.Activity;
+import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
 import android.text.Spanned;
 import android.text.style.BulletSpan;
 import android.view.View;
@@ -26,19 +35,28 @@ import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.R;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.anc.domain.VisitDetail;
+import org.smartregister.chw.anc.util.AppExecutors;
+import org.smartregister.chw.core.application.CoreChwApplication;
+import org.smartregister.chw.interactor.MotherMentorMedicalHistoryInteractor;
+import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
 import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
+import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidRepository;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.repository.MotherMentorHouseholdClosureRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.Answers;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.Entry;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.PendingTest;
+import org.smartregister.chw.mothermentor.repository.VisitDetailsRepository;
+import org.smartregister.chw.mothermentor.repository.VisitRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
@@ -48,6 +66,9 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureR
 import org.smartregister.chw.mothermentor.dao.MotherMentorPartnerFollowUpDao;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerClosure;
 import org.smartregister.chw.util.MotherMentorTestAssets;
+import org.smartregister.repository.AllSharedPreferences;
+import org.smartregister.repository.Repository;
+import org.smartregister.sync.helper.ECSyncHelper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -56,6 +77,7 @@ import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Exercises the actual history views and edit intents using the packaged library forms. */
 @Config(sdk = 28)
@@ -333,7 +355,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     @Test
     @Config(qualifiers = "sw")
-    public void awaitedResultAndReceiptAppearInsideTheVisitThatRecordedThem() {
+    public void awaitedResultAppearsInHistoryWithoutTheHistoricalReceipt() {
         Visit visit = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
         String basis = "mama_child_2_mama_awaited_six_weeks_";
         add(visit, basis + "received", "yes", "");
@@ -347,11 +369,277 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         TextView result = details.findViewWithTag(basis + "result");
         TextView receipt = details.findViewWithTag(basis + "receipt");
         assertNotNull(result);
-        assertNotNull(receipt);
+        assertNull(receipt);
         assertTrue(result.getText().toString().contains("Mtoto wa 2"));
         assertTrue(result.getText().toString().contains("Hasi"));
-        assertTrue(receipt.getText().toString().contains("Tarehe majibu yalipopokelewa kituoni"));
         assertNull(details.findViewWithTag("mama_child_1_mama_awaited_at_birth_result"));
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    public void savedStandaloneChildResultRendersInEnglishWithoutAnEarlierVisit() throws Exception {
+        assertSavedStandaloneChildResult(false, "Positive", "No", "Yes", "Negative");
+    }
+
+    @Test
+    @Config(qualifiers = "sw")
+    public void savedStandaloneChildResultRendersInKiswahiliWithoutAnEarlierVisit() throws Exception {
+        assertSavedStandaloneChildResult(false, "Chanya", "Hapana", "Ndiyo", "Hasi");
+    }
+
+    @Test
+    @Config(qualifiers = "en")
+    public void savedStandaloneNegativeChildResultRendersInEnglishAfterClosure() throws Exception {
+        assertSavedStandaloneChildResult(true, "Positive", "No", "Yes", "Negative");
+    }
+
+    @Test
+    @Config(qualifiers = "sw")
+    public void savedStandaloneNegativeChildResultRendersInKiswahiliAfterClosure() throws Exception {
+        assertSavedStandaloneChildResult(true, "Chanya", "Hapana", "Ndiyo", "Hasi");
+    }
+
+    private void assertSavedStandaloneChildResult(boolean negativeScreening, String positive, String no, String yes,
+            String negative) throws Exception {
+        LocalDate resultDay = LocalDate.now().minusDays(1);
+        LocalDate sampleDay = resultDay.minusDays(negativeScreening ? 11 : 1);
+        LocalDate otherSampleDay = resultDay.minusDays(2);
+        String childId = "standalone-child";
+        String otherChildId = "another-child";
+        Activity activity = activity();
+        Configuration historyConfiguration = new Configuration(activity.getResources().getConfiguration());
+
+        try (SQLiteDatabase data = SQLiteDatabase.create(null);
+                MockedStatic<MotherMentorLibrary> libraryInstance = Mockito.mockStatic(MotherMentorLibrary.class);
+                MockedStatic<CoreChwApplication> appInstance = Mockito.mockStatic(CoreChwApplication.class);
+                MockedStatic<MotherMentorDao> unrelatedDeathLookup = Mockito.mockStatic(MotherMentorDao.class)) {
+            net.zetetic.database.sqlcipher.SQLiteDatabase db = historyDatabase(data);
+            data.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, eventDate TEXT,"
+                    + " formSubmissionId TEXT, json TEXT)");
+            data.execSQL("CREATE TABLE ec_mothermentor_enroll_child_eid (base_entity_id TEXT,"
+                    + " mother_base_entity_id TEXT, child_dob TEXT, is_closed INTEGER, hei_number TEXT)");
+            VisitRepository.createTable(db);
+            db.execSQL(VisitRepository.ADD_VISIT_GROUP_COLUMN);
+            VisitDetailsRepository.createTable(db);
+            MotherMentorChildEidRepository.upgrade(db);
+            MotherMentorChildEidRepository.upgradeExitSchema(db);
+            MotherMentorChildEidRepository.upgradeDirectEnrollmentSchema(db);
+
+            Repository repository = Mockito.mock(Repository.class);
+            Mockito.when(repository.getReadableDatabase()).thenReturn(db);
+            Mockito.when(repository.getWritableDatabase()).thenReturn(db);
+            CoreChwApplication application = Mockito.mock(CoreChwApplication.class);
+            Mockito.when(application.getRepository()).thenReturn(repository);
+            appInstance.when(CoreChwApplication::getInstance).thenReturn(application);
+            MotherMentorLibrary library = Mockito.mock(MotherMentorLibrary.class);
+            libraryInstance.when(MotherMentorLibrary::getInstance).thenReturn(library);
+            Mockito.when(library.getRepository()).thenReturn(repository);
+            Mockito.when(library.getSourceDateFormat()).thenReturn("dd-MM-yyyy");
+            Mockito.when(library.getSaveDateFormat()).thenReturn("yyyy-MM-dd");
+            Mockito.when(library.visitRepository()).thenReturn(new VisitRepository() {
+                @Override public net.zetetic.database.sqlcipher.SQLiteDatabase getReadableDatabase() { return db; }
+            });
+            Mockito.when(library.visitDetailsRepository()).thenReturn(new VisitDetailsRepository() {
+                @Override public net.zetetic.database.sqlcipher.SQLiteDatabase getReadableDatabase() { return db; }
+            });
+            org.smartregister.Context session = Mockito.mock(org.smartregister.Context.class);
+            Mockito.when(library.context()).thenReturn(session);
+            Mockito.when(session.allSharedPreferences()).thenReturn(Mockito.mock(AllSharedPreferences.class));
+            ECSyncHelper offlineQueue = Mockito.mock(ECSyncHelper.class);
+            Mockito.when(library.getEcSyncHelper()).thenReturn(offlineQueue);
+            Mockito.doAnswer(call -> {
+                persistHistoryEvent(data, call.getArgument(0), MotherMentorChildEidResultEvent.EVENT_TYPE,
+                        resultDay, call.getArgument(1));
+                return null;
+            }).when(offlineQueue).addEvent(anyString(), any(JSONObject.class));
+
+            enrollChildWithPendingSample(data, childId, sampleDay);
+            enrollChildWithPendingSample(data, otherChildId, otherSampleDay);
+            if (negativeScreening) {
+                assertEquals(0, childProfileHistoryCount(childId));
+                MotherMentorChildEidResultEvent.PendingSample pending = MotherMentorChildEidResultEvent.pending(db, childId);
+                assertNotNull(pending);
+                assertEquals(sampleDay, pending.getSampleDate());
+                assertTrue(MotherMentorChildEidResultEvent.save(db, pending,
+                        Map.of(DBConstants.KEY.MTOTO_RECEIVED_RESULT, "negative"), resultDay));
+                assertFalse(MotherMentorChildEidResultEvent.save(db, pending,
+                        Map.of(DBConstants.KEY.MTOTO_RECEIVED_RESULT, "negative"), resultDay));
+                assertEquals("Standalone Negative should enable History on the closed profile",
+                        1, childProfileHistoryCount(childId));
+            } else {
+                saveStandaloneResult(db, childId, resultDay, "no", "");
+            }
+            saveStandaloneResult(db, otherChildId, resultDay, "yes", "negative");
+            Mockito.verify(offlineQueue).addEvent(Mockito.eq(childId), any(JSONObject.class));
+            Mockito.verify(offlineQueue).addEvent(Mockito.eq(otherChildId), any(JSONObject.class));
+            MotherMentorChildEidRepository.rebuild(db, childId);
+            MotherMentorChildEidRepository.rebuild(db, childId);
+            MotherMentorChildEidRepository.State state = MotherMentorChildEidRepository.getState(db, childId, null);
+            assertEquals(0, state.getVisitCount());
+            if (negativeScreening) {
+                assertTrue(state.isClosed());
+                assertEquals("tested_negative", state.getClosedStatus());
+                assertEquals(resultDay.toString(), state.getClosedDate());
+                assertNull(state.getPendingSample());
+                try (Cursor visits = data.rawQuery("SELECT visit_id FROM visits WHERE base_entity_id = ?",
+                        new String[] {childId})) {
+                    assertEquals(0, visits.getCount());
+                }
+            } else {
+                assertEquals("awaiting_confirm", state.getPendingSample().getState());
+                assertEquals(sampleDay, state.getPendingSample().getSampleDate());
+            }
+
+            MotherMentorMedicalHistoryInteractor interactor =
+                    new MotherMentorMedicalHistoryInteractor(MotherMentorFollowUpType.CHILD_EID);
+            ReflectionHelpers.setField(interactor, "appExecutors",
+                    new AppExecutors(Runnable::run, Runnable::run, Runnable::run));
+            AtomicReference<List<Visit>> reopened = new AtomicReference<>();
+            interactor.getMemberHistory(childId, activity, reopened::set);
+            List<Visit> history = reopened.get();
+            assertEquals(1, history.size());
+            assertEquals(childId, history.get(0).getBaseEntityId());
+            assertEquals(MotherMentorChildEidResultEvent.EVENT_TYPE, history.get(0).getVisitType());
+            if (!negativeScreening) {
+                try (Cursor details = data.rawQuery(
+                        "SELECT created_at, updated_at FROM visit_details WHERE visit_id = ? AND visit_key = ?",
+                        new String[] {history.get(0).getVisitId(), DBConstants.KEY.MTOTO_PENDING_TEST_DATE})) {
+                    assertTrue(details.moveToFirst());
+                    assertTrue(details.isNull(0));
+                    assertTrue(details.isNull(1));
+                    assertEquals(1, details.getCount());
+                }
+            }
+
+            Context historyContext = activity.createConfigurationContext(historyConfiguration);
+            LinearLayout cards = renderHistory(activity, historyContext,
+                    new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, childId),
+                    history.toArray(new Visit[0]));
+            int resultCardIndex = 0;
+            if (negativeScreening) {
+                assertTrue(((TextView) cards.getChildAt(0)).getText().toString()
+                        .contains(resultDay.toString("dd-MM-yyyy")));
+                resultCardIndex = 1;
+            }
+            assertEquals(resultCardIndex + 1, cards.getChildCount());
+            View card = cards.getChildAt(resultCardIndex);
+            assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, sampleDay.toString("dd-MM-yyyy"));
+            assertVisibleHistoryValue(card, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, resultDay.toString("dd-MM-yyyy"));
+            assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_RECEIVED_RESULT, negativeScreening ? negative : positive);
+            if (negativeScreening) {
+                assertNull(card.findViewWithTag(DBConstants.KEY.CHILD_ART_STARTED));
+                assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE));
+            } else {
+                assertVisibleHistoryValue(card, DBConstants.KEY.CHILD_ART_STARTED, no);
+                assertVisibleHistoryValue(card, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, no);
+            }
+            assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT));
+            assertNull(card.findViewWithTag(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
+            assertNull(card.findViewWithTag(DBConstants.KEY.VISIT_NUMBER));
+            assertEquals(View.GONE, edit(card).getVisibility());
+
+            interactor.getMemberHistory(otherChildId, activity, reopened::set);
+            List<Visit> otherHistory = reopened.get();
+            assertEquals(1, otherHistory.size());
+            assertEquals(otherChildId, otherHistory.get(0).getBaseEntityId());
+            LinearLayout otherCards = renderHistory(activity, historyContext,
+                    new MotherMentorMedicalHistoryActivityFlv(MotherMentorFollowUpType.CHILD_EID, otherChildId),
+                    otherHistory.toArray(new Visit[0]));
+            View otherCard = otherCards.getChildAt(otherCards.getChildCount() - 1);
+            assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, otherSampleDay.toString("dd-MM-yyyy"));
+            assertVisibleHistoryValue(otherCard, DBConstants.KEY.CHILD_ART_STARTED, yes);
+            assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, yes);
+            assertVisibleHistoryValue(otherCard, DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT, negative);
+        }
+    }
+
+    private int childProfileHistoryCount(String childId) {
+        Intent intent = new Intent().putExtra(MotherMentorProfileActivity.EXTRA_FOLLOW_UP_PROFILE, true)
+                .putExtra(MotherMentorFollowUpType.EXTRA_FOLLOW_UP_TYPE, MotherMentorFollowUpType.CHILD_EID.getValue());
+        MotherMentorProfileActivity profile = Robolectric.buildActivity(MotherMentorProfileActivity.class, intent).get();
+        MemberObject member = Mockito.mock(MemberObject.class);
+        Mockito.when(member.getBaseEntityId()).thenReturn(childId);
+        ReflectionHelpers.setField(profile, "memberObject", member);
+        return ReflectionHelpers.<Integer>callInstanceMethod(profile, "getMotherMentorVisitHistoryCount");
+    }
+
+    private static net.zetetic.database.sqlcipher.SQLiteDatabase historyDatabase(SQLiteDatabase data) {
+        net.zetetic.database.sqlcipher.SQLiteDatabase db =
+                Mockito.mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
+        Mockito.when(db.rawQuery(anyString(), nullable(String[].class))).thenAnswer(
+                call -> data.rawQuery(call.getArgument(0), call.getArgument(1)));
+        Mockito.when(db.query(anyString(), nullable(String[].class), nullable(String.class),
+                nullable(String[].class), nullable(String.class), nullable(String.class),
+                nullable(String.class), nullable(String.class))).thenAnswer(call -> data.query(
+                        call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3),
+                        call.getArgument(4), call.getArgument(5), call.getArgument(6), call.getArgument(7)));
+        Mockito.doAnswer(call -> { data.execSQL(call.getArgument(0)); return null; }).when(db).execSQL(anyString());
+        Mockito.when(db.update(anyString(), any(ContentValues.class), anyString(), any(String[].class))).thenAnswer(
+                call -> data.update(call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
+        Mockito.when(db.delete(anyString(), anyString(), any(String[].class))).thenAnswer(
+                call -> data.delete(call.getArgument(0), call.getArgument(1), call.getArgument(2)));
+        Mockito.when(db.insertOrThrow(anyString(), isNull(), any(ContentValues.class))).thenAnswer(
+                call -> data.insertOrThrow(call.getArgument(0), null, call.getArgument(2)));
+        return db;
+    }
+
+    private static void enrollChildWithPendingSample(SQLiteDatabase data, String childId, LocalDate day) throws Exception {
+        data.execSQL("INSERT INTO ec_mothermentor_enroll_child_eid"
+                        + " (base_entity_id, mother_base_entity_id, child_dob, is_closed, hei_number)"
+                        + " VALUES (?, '', ?, 0, '')",
+                new Object[] {childId, day.toString()});
+        JSONArray observations = new JSONArray();
+        for (Map.Entry<String, String> answer : Map.of(
+                DBConstants.KEY.MTOTO_ENTRY_SOURCE, "direct",
+                DBConstants.KEY.MTOTO_ENTRY_TEST, "at_birth",
+                DBConstants.KEY.MTOTO_ENTRY_RESULT, "pending",
+                DBConstants.KEY.MTOTO_ENTRY_TEST_DATE, day.toString(),
+                DBConstants.KEY.CHILD_DOB, day.toString(),
+                DBConstants.KEY.MTOTO_RUFAA_STATE, "awaiting_result",
+                DBConstants.KEY.MTOTO_RUFAA_TEST, "at_birth").entrySet()) {
+            observations.put(new JSONObject().put("fieldCode", answer.getKey())
+                    .put("formSubmissionField", answer.getKey())
+                    .put("values", new JSONArray().put(answer.getValue())));
+        }
+        JSONObject enrollment = new JSONObject().put("obs", observations).put("version", 1)
+                .put(DBConstants.KEY.EVENT_FORM_SUBMISSION_ID, "enrollment-" + childId)
+                .put(DBConstants.KEY.EVENT_DATE_TIMESTAMP, day + "T08:00:00.000+03:00");
+        persistHistoryEvent(data, childId, Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLL_CHILD_EID, day, enrollment);
+    }
+
+    private static void saveStandaloneResult(net.zetetic.database.sqlcipher.SQLiteDatabase db,
+            String childId, LocalDate day, String art, String confirmatoryResult) {
+        MotherMentorChildEidResultEvent.PendingSample pending = MotherMentorChildEidResultEvent.pending(db, childId);
+        assertNotNull(pending);
+        assertTrue(MotherMentorChildEidResultEvent.save(db, pending, Map.of(
+                DBConstants.KEY.MTOTO_RECEIVED_RESULT, "positive", DBConstants.KEY.CHILD_ART_STARTED, art,
+                DBConstants.KEY.MTOTO_CONFIRMATORY_TEST_DONE, confirmatoryResult.isEmpty() ? "no" : "yes",
+                DBConstants.KEY.MTOTO_CONFIRMATORY_RESULT, confirmatoryResult), day));
+    }
+
+    private static void persistHistoryEvent(SQLiteDatabase data, String childId, String type, LocalDate day,
+            JSONObject event) throws Exception {
+        ContentValues row = new ContentValues();
+        row.put("baseEntityId", childId);
+        row.put("eventType", type);
+        row.put("eventDate", day.toString());
+        row.put("formSubmissionId", event.getString(DBConstants.KEY.EVENT_FORM_SUBMISSION_ID));
+        row.put("json", event.toString());
+        data.insertOrThrow("event", null, row);
+    }
+
+    private static void assertVisibleHistoryValue(View card, String key, String expected) {
+        LinearLayout details = card.findViewById(R.id.visit_details_layout);
+        int matches = 0;
+        for (int i = 0; i < details.getChildCount(); i++) {
+            TextView row = (TextView) details.getChildAt(i);
+            if (!key.equals(row.getTag())) continue;
+            assertEquals(View.VISIBLE, row.getVisibility());
+            assertTrue(key + " expected " + expected + " in " + row.getText(),
+                    row.getText().toString().endsWith("\n" + expected + "\n"));
+            matches++;
+        }
+        assertEquals(key, 1, matches);
     }
 
     @Test
@@ -386,7 +674,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         assertTrue(title.getText().toString().contains("Kipimo cha uthibitisho"));
         assertTrue(title.getText().toString().contains("Miezi 3 baada ya kuacha kunyonya"));
         assertTrue(title.getText().toString().contains("Hasi"));
-        assertResultDates(corrected, testDate, confirmationReceipt, today);
+        assertResultDates(corrected, testDate, today);
         LinearLayout correctedDetails = corrected.findViewById(R.id.visit_details_layout);
         TextView correctedSummary = (TextView) correctedDetails.getChildAt(0);
         assertTrue(correctedSummary.getText().toString().contains("Yamehaririwa"));
@@ -402,7 +690,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         View original = cards.getChildAt(2);
         TextView originalTitle = original.findViewById(R.id.type_of_service);
         assertTrue(originalTitle.getText().toString().contains("Chanya"));
-        assertResultDates(original, testDate, screeningReceipt, today.minusDays(2));
+        assertResultDates(original, testDate, today.minusDays(2));
         assertEquals(View.GONE, edit(original).getVisibility());
     }
 
@@ -422,12 +710,11 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
         return entry;
     }
 
-    private void assertResultDates(View card, LocalDate test, LocalDate receipt, LocalDate recorded) {
+    private void assertResultDates(View card, LocalDate test, LocalDate recorded) {
         LinearLayout details = card.findViewById(R.id.visit_details_layout);
         String summary = ((TextView) details.getChildAt(0)).getText().toString();
         assertTrue(summary.contains("Tarehe ya Kipimo: " + MotherMentorTestResultsActivity.dateLabel(test)));
-        assertTrue(summary.contains("Tarehe majibu yalipopokelewa kituoni: "
-                + MotherMentorTestResultsActivity.dateLabel(receipt)));
+        assertFalse(summary.contains("Tarehe majibu yalipopokelewa kituoni"));
         assertTrue(summary.contains("Tarehe ya kurekodi: " + MotherMentorTestResultsActivity.dateLabel(recorded)));
     }
 
@@ -833,8 +1120,13 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     private LinearLayout renderHistory(Activity activity, MotherMentorMedicalHistoryActivityFlv flavor,
             Visit... visits) {
+        return renderHistory(activity, activity, flavor, visits);
+    }
+
+    private LinearLayout renderHistory(Activity activity, Context context,
+            MotherMentorMedicalHistoryActivityFlv flavor, Visit... visits) {
         View view = flavor.bindViews(activity);
-        flavor.processViewData(Arrays.asList(visits), activity);
+        flavor.processViewData(Arrays.asList(visits), context);
         return view.findViewById(org.smartregister.chw.core.R.id.linearLayoutHealthFacilityVisitDetails);
     }
 

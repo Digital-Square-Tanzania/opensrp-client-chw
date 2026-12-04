@@ -3,6 +3,7 @@ package org.smartregister.chw.sync;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.smartregister.chw.anc.util.Constants.EVENT_TYPE.DELETE_EVENT;
@@ -308,7 +309,8 @@ public class MotherMentorVisitSyncInstrumentedTest {
         observation(observations, MotherMentorDeliveryChildren.VISITED, "1");
         for (String[] field : new String[][] {
                 {MotherMentorDeliveryChildren.SEX, "female"}, {MAMA_CHILD_STATUS, "alive"},
-                {MAMA_BREASTFEEDING_STATUS, "breastfeeding"}, {MAMA_HEI_TEST_DONE, "yes"},
+                {MAMA_BREASTFEEDING_STATUS, "breastfeeding"}, {MAMA_CHILD_FEEDING_TYPE, "breast_milk_only"},
+                {MAMA_HEI_TEST_DONE, "yes"},
                 {MAMA_HEI_TEST_TYPE, Stage.SIX_WEEKS.getCode()}, {MAMA_HEI_TEST_DATE, sampleDate.toString()},
                 {MAMA_HEI_TEST_RESULT, "pending"}}) {
             observation(observations, MotherMentorDeliveryChildren.observationKey(1, field[0]), field[1]);
@@ -325,7 +327,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
 
         Entry pending = MotherMentorMotherResultEvent.visible(database, mother, day).get(0);
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, pending.getId(), pending.getRevision(),
-                new Answers("positive", day.minusDays(1), "no", "")));
+                new Answers("positive", day.minusDays(1), "no", "", "no")));
         Entry confirmation = MotherMentorMotherResultEvent.visible(database, mother, day).stream()
                 .filter(entry -> !entry.isRecorded()).findFirst().get();
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, confirmation.getId(),
@@ -357,6 +359,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         Map<String, BaseMotherMentorVisitAction> correcting = reopen.load(mother);
         setVisitAnswers(correcting, "mothermentor_visit_child", MAMA_CHILD_STATUS, "alive",
                 MAMA_TAREHE_MTOTO_ALIFARIKI, "", MAMA_BREASTFEEDING_STATUS, "breastfeeding",
+                MAMA_CHILD_FEEDING_TYPE, "breast_milk_only",
                 MAMA_HEI_TEST_DONE, "yes", MAMA_HEI_TEST_TYPE, Stage.SIX_WEEKS.getCode(),
                 MAMA_HEI_TEST_DATE, sampleDate.toString("dd-MM-yyyy"), MAMA_HEI_TEST_RESULT, "pending");
         setVisitAnswers(correcting, "mothermentor_visit_group_linkage",
@@ -393,8 +396,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         assertEquals(2, results.size());
         for (Entry entry : results) {
             assertEquals(sampleDate, entry.getSample().getTestDate());
-            assertEquals(entry.getSample().isAwaitingConfirmation() ? day : day.minusDays(1),
-                    entry.getAnswers().getReceivedDate());
+            assertNull(entry.getAnswers().getReceivedDate());
         }
     }
 
@@ -504,12 +506,9 @@ public class MotherMentorVisitSyncInstrumentedTest {
         assertEquals(2, pending.size());
         PendingTest birth = pending.get(0);
         assertEquals(Stage.AT_BIRTH, birth.getStage());
-        assertTrue(birth.isOverdue(today));
         Map<String, String> returned = new HashMap<>();
         returned.put(MTOTO_RECEIVED_RESULT, "negative");
-        LocalDate birthReceipt = today.minusDays(2);
         LocalDate correctedBirthReceipt = today.minusDays(1);
-        returned.put(MTOTO_RESULT_RECEIVED_DATE, birthReceipt.toString());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, birth, returned, today));
         pending = MotherMentorMotherResultEvent.pending(database, mother, today);
         assertEquals(1, pending.size());
@@ -527,7 +526,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         Entry recordedBirth = reopened.get(1);
         assertTrue(recordedBirth.isRecorded());
         assertEquals(Stage.AT_BIRTH, recordedBirth.getSample().getStage());
-        assertEquals(birthReceipt, recordedBirth.getAnswers().getReceivedDate());
+        assertNull(recordedBirth.getAnswers().getReceivedDate());
         assertEquals(1, count("event", EVENT_BASE_ENTITY_ID, mother));
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, recordedBirth.getId(),
                 recordedBirth.getRevision(), new Answers("negative", correctedBirthReceipt, "", "")));
@@ -544,14 +543,14 @@ public class MotherMentorVisitSyncInstrumentedTest {
         assertEquals(1, birthHistory.size());
         assertEquals(recordedBirth.getId(), birthHistory.get(0).getId());
         assertTrue(birthHistory.get(0).isCorrected());
-        assertEquals(correctedBirthReceipt, birthHistory.get(0).getAnswers().getReceivedDate());
+        assertNull(birthHistory.get(0).getAnswers().getReceivedDate());
         assertEquals(1, count("event", EVENT_BASE_ENTITY_ID, mother));
         assertEquals(1, count(VisitRepository.VISIT_TABLE, BASE_ENTITY_ID, mother));
 
         Entry due = MotherMentorMotherResultEvent.visible(database, mother, today).get(0);
         assertEquals(Stage.SIX_WEEKS, due.getSample().getStage());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, due.getId(), due.getRevision(),
-                new Answers("positive", dueSample, "no", "")));
+                new Answers("positive", dueSample, "no", "", "no")));
         Entry confirmation = MotherMentorMotherResultEvent.visible(database, mother, today).get(0);
         assertTrue(confirmation.getSample().isAwaitingConfirmation());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, confirmation.getId(),
@@ -567,11 +566,11 @@ public class MotherMentorVisitSyncInstrumentedTest {
         List<Entry> history = MotherMentorMotherResultEvent.history(database, mother, today);
         assertEquals(4, history.size());
         assertEquals(Stage.AT_BIRTH, history.get(0).getSample().getStage());
-        assertEquals(correctedBirthReceipt, history.get(0).getAnswers().getReceivedDate());
-        assertEquals(dueSample, history.get(1).getAnswers().getReceivedDate());
+        assertNull(history.get(0).getAnswers().getReceivedDate());
+        assertNull(history.get(1).getAnswers().getReceivedDate());
         assertEquals("pending", history.get(2).getAnswers().getResult());
         Entry recorded = history.get(3);
-        assertEquals(today, recorded.getAnswers().getReceivedDate());
+        assertNull(recorded.getAnswers().getReceivedDate());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, recorded.getId(), recorded.getRevision(),
                 new Answers("negative", today, "", "")));
         MotherMentorMotherResultEvent.rebuild(database, mother);
@@ -583,10 +582,10 @@ public class MotherMentorVisitSyncInstrumentedTest {
         assertEquals(recorded.getRecordedAt(), corrected.getRecordedAt());
         assertEquals(today, corrected.getRecordedDate());
         assertEquals(dueSample, corrected.getSample().getTestDate());
-        assertEquals(today, corrected.getAnswers().getReceivedDate());
+        assertNull(corrected.getAnswers().getReceivedDate());
         assertEquals("negative", corrected.getAnswers().getResult());
         assertTrue(corrected.isCorrected());
-        assertEquals(dueSample, history.get(1).getAnswers().getReceivedDate());
+        assertNull(history.get(1).getAnswers().getReceivedDate());
         assertEquals("positive", history.get(1).getAnswers().getResult());
         assertFalse(MotherMentorMotherClosureRepository.isClosed(database, mother));
         assertEquals(4, count("event", EVENT_BASE_ENTITY_ID, mother));
@@ -644,7 +643,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
         assertTrue(MotherMentorMotherResultEvent.pending(database, mother, day).isEmpty());
         Entry negative = MotherMentorMotherResultEvent.history(database, mother, day).stream()
                 .filter(entry -> "negative".equals(entry.getAnswers().getResult())).findFirst().get();
-        assertEquals(day, negative.getAnswers().getReceivedDate());
+        assertNull(negative.getAnswers().getReceivedDate());
         assertTrue(MotherMentorMotherResultEvent.save(database, mother, negative.getId(), negative.getRevision(),
                 Answers.confirmation("no", "", null)));
         assertEquals(1, MotherMentorMotherResultEvent.pending(database, mother, day).size());
@@ -852,8 +851,8 @@ public class MotherMentorVisitSyncInstrumentedTest {
         Entry corrected = MotherMentorMotherResultEvent.editable(database, mother, second.getId(), today);
         assertTrue(corrected.isCorrected());
         assertEquals(sample, corrected.getSample().getTestDate());
-        assertEquals(sample, corrected.getAnswers().getReceivedDate());
-        assertEquals(today, MotherMentorMotherResultEvent.editable(database, mother, first.getId(), today)
+        assertNull(corrected.getAnswers().getReceivedDate());
+        assertNull(MotherMentorMotherResultEvent.editable(database, mother, first.getId(), today)
                 .getAnswers().getReceivedDate());
         assertEquals(2, count("event", EVENT_BASE_ENTITY_ID, mother));
         assertEquals(1, count(VisitRepository.VISIT_TABLE, BASE_ENTITY_ID, mother));
@@ -954,7 +953,7 @@ public class MotherMentorVisitSyncInstrumentedTest {
             Entry reopened = MotherMentorMotherResultEvent.editable(database, mother, history.get(0).getId(), today);
             assertNotNull(reopened);
             assertEquals("positive", reopened.getAnswers().getResult());
-            assertEquals(today, reopened.getAnswers().getReceivedDate());
+            assertNull(reopened.getAnswers().getReceivedDate());
             assertEquals(fixture.sample, reopened.getSample().getTestDate());
             assertEquals(fixture.children[1], reopened.getSample().getChildId());
             assertChildEidProjection(fixture.children[1], true);

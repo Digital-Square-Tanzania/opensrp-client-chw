@@ -5,8 +5,10 @@ import org.joda.time.LocalDate;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.smartregister.chw.application.ChwApplication;
 import org.smartregister.chw.mothermentor.dao.MotherMentorMotherVisitDao;
 import org.smartregister.chw.mothermentor.domain.Visit;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
@@ -48,6 +50,16 @@ public final class MotherMentorFollowUpVisitUtils {
             }
         }
         return visits;
+    }
+
+    public static List<Visit> getHistory(String baseEntityId, MotherMentorFollowUpType type) {
+        List<Visit> history = getVisits(baseEntityId, type);
+        if (type == MotherMentorFollowUpType.CHILD_EID) {
+            history.addAll(MotherMentorChildEidResultEvent.unlinkedResultHistory(
+                    ChwApplication.getInstance().getRepository().getReadableDatabase(),
+                    baseEntityId, LocalDate.now()));
+        }
+        return history;
     }
 
     static boolean isSectionedFollowUp(Visit visit) {

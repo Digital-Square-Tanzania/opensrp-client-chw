@@ -13,6 +13,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.anc.domain.VisitDetail;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
@@ -30,6 +31,42 @@ import java.util.Locale;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
 public class MotherMentorHistoryMapperTest {
+    @Test
+    @Config(qualifiers = "sw")
+    public void childArtHistoryKeepsSiblingAnswersSeparateAndIncludesStandaloneResults() {
+        String key = DBConstants.KEY.CHILD_ART_STARTED;
+        Visit mother = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+        String first = MotherMentorDeliveryChildren.observationKey(1, key);
+        String second = MotherMentorDeliveryChildren.observationKey(2, key);
+        answer(mother, first, "no", "No");
+        answer(mother, second, "[\"yes\"]", "Yes");
+        List<Row> rows = mapper().map(mother);
+        assertEquals(Collections.singletonList("Hapana"), row(rows, first).getValues());
+        assertEquals(Collections.singletonList("Ndiyo"), row(rows, second).getValues());
+        assertTrue(row(rows, second).getLabel().contains("Mtoto wa 2"));
+        assertFalse(keys(rows).contains(key));
+
+        for (String type : Arrays.asList(MotherMentorFollowUpType.CHILD_EID.getEventType(),
+                MotherMentorChildEidResultEvent.EVENT_TYPE)) {
+            Visit child = visit(type);
+            answer(child, key, "no", "No");
+            Row art = row(mapper().map(child), key);
+            assertEquals("Mtoto ameanzishiwa matibabu (ART)?", art.getLabel());
+            assertEquals(Collections.singletonList("Hapana"), art.getValues());
+        }
+
+        Visit standalone = visit(MotherMentorChildEidResultEvent.EVENT_TYPE);
+        answer(standalone, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, "2026-12-04", "");
+        answer(standalone, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, "2026-12-05", "");
+        answer(standalone, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-12-05", "");
+        List<Row> timeline = mapper().map(standalone);
+        assertEquals(Collections.singletonList("04-12-2026"),
+                row(timeline, DBConstants.KEY.MTOTO_PENDING_TEST_DATE).getValues());
+        assertEquals(Collections.singletonList("05-12-2026"),
+                row(timeline, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE).getValues());
+        assertFalse(keys(timeline).contains(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
+    }
+
     @Test
     @Config(qualifiers = "en")
     public void englishHistoryReadsTheSavedPostWeaningStageInBothWorkflows() {
@@ -756,16 +793,16 @@ public class MotherMentorHistoryMapperTest {
     }
 
     @Test @Config(qualifiers = "en")
-    public void linkedChildResultAndReceiptDateAreShownOnTheOriginalVisitInEnglish() {
-        assertLinkedChildResult("Negative", "Date results were received at the facility");
+    public void linkedChildResultAndTestDateRemainOnTheOriginalVisitInEnglish() {
+        assertLinkedChildResult("Negative");
     }
 
     @Test @Config(qualifiers = "sw")
-    public void linkedChildResultAndReceiptDateAreShownOnTheOriginalVisitInSwahili() {
-        assertLinkedChildResult("Hasi", "Tarehe majibu yalipopokelewa kituoni");
+    public void linkedChildResultAndTestDateRemainOnTheOriginalVisitInSwahili() {
+        assertLinkedChildResult("Hasi");
     }
 
-    private void assertLinkedChildResult(String result, String dateLabel) {
+    private void assertLinkedChildResult(String result) {
         Visit visit = visit(MotherMentorFollowUpType.CHILD_EID.getEventType());
         answer(visit, DBConstants.KEY.CHILD_EID_FOLLOW_UP_SCHEMA, "3", "");
         answer(visit, DBConstants.KEY.MAMA_HEI_TEST_DATE, "2026-11-01", "");
@@ -777,9 +814,7 @@ public class MotherMentorHistoryMapperTest {
                 row(rows, DBConstants.KEY.MAMA_HEI_TEST_DATE).getValues());
         assertEquals(Collections.singletonList(result),
                 row(rows, DBConstants.KEY.MTOTO_RECEIVED_RESULT).getValues());
-        Row received = row(rows, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE);
-        assertEquals(dateLabel, received.getLabel());
-        assertEquals(Collections.singletonList("13-11-2026"), received.getValues());
+        assertFalse(keys(rows).contains(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
     }
 
     private void assertChildHeiHistory(String bfLabel, String bfValue, String agreementLabel, String agreementValue) {

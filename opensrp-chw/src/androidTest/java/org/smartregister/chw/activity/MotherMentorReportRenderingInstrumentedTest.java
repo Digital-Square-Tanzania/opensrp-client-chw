@@ -63,9 +63,11 @@ public class MotherMentorReportRenderingInstrumentedTest {
                             + "facility:document.getElementById('reporting_facility')?.textContent,"
                             + "psg:document.getElementById('mm-3')?.textContent,"
                             + "zero:document.getElementById('mm-4')?.textContent,"
+                            + "sixWeek:document.getElementById('mm-8')?.textContent,"
                             + "child:document.getElementById('mm-9')?.textContent,"
                             + "girls:document.getElementById('mm-9-girls-female-1-11m')?.textContent,"
                             + "partnerTests:document.getElementById('mm-12')?.textContent,"
+                            + "finalTest:document.getElementById('mm-10')?.textContent,"
                             + "positiveGirl:document.getElementById('mm-10-positive-female-12-23m')?.textContent,"
                             + "negativeBoy:document.getElementById('mm-10-negative-male-12-23m')?.textContent,"
                             + "partnerEducation:document.getElementById('mm-13')?.textContent,"
@@ -76,10 +78,12 @@ public class MotherMentorReportRenderingInstrumentedTest {
                             + "householdFemale:document.getElementById('mm-15-female-total')?.textContent,"
                             + "aggregate:document.getElementById('mm-18')?.textContent,"
                             + "unknownAge:document.getElementById('mm-18-female-25-59')?.textContent,"
-                            + "countingNotes:document.getElementById('counting_notes')?.textContent,"
-                            + "coverage:document.getElementById('coverage_note')?.textContent,"
+                            + "lastVisibleElement:[...document.querySelectorAll('main > *')]"
+                            + ".filter(element=>element.getClientRects().length).pop()?.className,"
+                            + "signOffHidden:document.querySelector('.signatures')?.getClientRects().length===0,"
+                            + "notesAbsent:!document.querySelector('.legend,#counting_notes,#coverage_note,#unclassified_note'),"
                             + "errorHidden:document.getElementById('report_error')?.hidden,"
-                            + "unclassified:document.getElementById('unclassified_note')?.textContent})");
+                            + "referrals:document.getElementById('mm-19')?.textContent})");
             Object decoded = new JSONTokener(output).nextValue();
             if (decoded instanceof String) {
                 rendered = new JSONObject((String) decoded);
@@ -98,9 +102,11 @@ public class MotherMentorReportRenderingInstrumentedTest {
         assertEquals("TEST FIXTURE — no client data", rendered.getString("facility"));
         assertEquals("3", rendered.getString("psg"));
         assertEquals("0", rendered.getString("zero"));
+        assertEquals("2", rendered.getString("sixWeek"));
         assertEquals("1", rendered.getString("child"));
         assertEquals("1", rendered.getString("girls"));
         assertEquals("2", rendered.getString("partnerTests"));
+        assertEquals("3", rendered.getString("finalTest"));
         assertEquals("1", rendered.getString("positiveGirl"));
         assertEquals("1", rendered.getString("negativeBoy"));
         assertEquals("—", rendered.getString("partnerEducation"));
@@ -111,15 +117,11 @@ public class MotherMentorReportRenderingInstrumentedTest {
         assertEquals("—", rendered.getString("householdFemale"));
         assertEquals("10", rendered.getString("aggregate"));
         assertEquals("—", rendered.getString("unknownAge"));
-        assertTrue(rendered.getString("countingNotes").contains("Ind. 11"));
-        assertTrue(rendered.getString("countingNotes").contains("Ind. 13"));
-        assertTrue(!rendered.getString("countingNotes").contains("ART"));
-        assertTrue(rendered.getString("coverage").contains("Ind. 15"));
-        assertTrue(rendered.getString("coverage").contains("visits counted participants by role"));
-        assertTrue(rendered.getString("coverage").contains("Ind. 11"));
-        assertTrue(rendered.getString("coverage").contains("Ind. 13"));
+        assertEquals("report-table", rendered.getString("lastVisibleElement"));
+        assertTrue(rendered.getBoolean("signOffHidden"));
+        assertTrue(rendered.getBoolean("notesAbsent"));
         assertTrue(rendered.getBoolean("errorHidden"));
-        assertTrue(rendered.getString("unclassified").contains("kiashiria 5: 1"));
+        assertEquals("1", rendered.getString("referrals"));
 
         File evidence = context.getExternalFilesDir(null);
         try (FileOutputStream output = new FileOutputStream(new File(evidence, "mother-mentor-report-fixture.json"))) {
@@ -180,10 +182,12 @@ public class MotherMentorReportRenderingInstrumentedTest {
         public String getDataForReport() {
             return "{\"nameValuePairs\":{\"mm-3\":3,\"mm-3-male-total\":1,\"mm-3-female-total\":2,"
                     + "\"mm-3-male-20-24\":1,\"mm-3-female-25-59\":2,\"mm-4\":0,"
-                    + "\"mm-12\":2,\"mm-10\":3,"
+                    + "\"mm-8\":2,\"mm-12\":2,\"mm-10\":3,"
                     + "\"mm-10-positive-female-12-23m\":1,\"mm-10-negative-male-12-23m\":1,"
-                    + "\"mm-7-boys-male-under-1m\":1,\"mm-13-missing-records\":2,"
-                    + "\"mm-11-missing-records\":2,\"mm-9\":1,\"mm-9-girls-female-1-11m\":1,\"mm-5\":4,\"mm-5-unclassified\":1,\"mm-14\":2,\"mm-15\":5,\"mm-15-role-visits\":1,\"mm-15-missing-records\":0,\"mm-18\":10,\"mm-18-male-total\":3,\"mm-18-female-total\":7}}";
+                    + "\"mm-7-boys-male-under-1m\":1,\"mm-7-unknown-sex\":1,\"mm-13-missing-records\":2,"
+                    + "\"mm-11-missing-records\":2,\"mm-9\":1,\"mm-9-girls-female-1-11m\":1,\"mm-5\":4,\"mm-5-unclassified\":1,"
+                    + "\"mm-14\":2,\"mm-15\":5,\"mm-15-role-visits\":1,\"mm-15-missing-records\":0,"
+                    + "\"mm-18\":10,\"mm-18-male-total\":3,\"mm-18-female-total\":7,\"mm-19\":1}}";
         }
     }
 }

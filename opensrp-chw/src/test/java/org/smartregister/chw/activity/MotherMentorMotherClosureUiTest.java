@@ -50,7 +50,7 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
         int terminals = 0;
         for (VisitOutcome outcome : VisitOutcome.values()) {
             MotherMentorMotherClosure state = MotherMentorMotherClosure.active();
-            for (int i = 0; i < 3; i++) state = state.advance(outcome, "2026-11-04");
+            state = state.advance(outcome, "2026-11-04").advance(outcome, "2027-02-04");
             if (!state.isClosed()) continue;
             terminals++;
             ConfirmationVisitActivity activity = visit();
@@ -63,8 +63,11 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
                     ((TextView) dialog.findViewById(android.R.id.message)).getText().toString();
             assertTrue(message.contains(
                     MotherMentorMotherClosureLabels.label(activity, state.getStatus())));
-            assertTrue(message.contains(
-                    MotherMentorMotherClosureLabels.note(activity, state.getStatus())));
+            if (outcome == VisitOutcome.NOT_FOUND_OTHER) {
+                assertTrue(message.endsWith(" for 3 months.") || message.endsWith(" kwa miezi 3."));
+            } else {
+                assertTrue(message.contains(MotherMentorMotherClosureLabels.note(activity, state.getStatus())));
+            }
             activity.submitVisit();
             assertSame(dialog, ShadowAlertDialog.getLatestDialog());
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick();
@@ -396,9 +399,9 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
     @Config(qualifiers = "en")
     public void childStrikeExitsWaitForReasonOnlyConfirmation() {
         LangUtils.saveLanguage(RuntimeEnvironment.getApplication(), "en");
-        checkChildStrikeExit(MotherMentorChildEidExit.E8, "Caregiver refused.");
+        checkChildStrikeExit(MotherMentorChildEidExit.E8, "Caregiver refused");
         checkChildStrikeExit(MotherMentorChildEidExit.E9, "Agreed but did not attend");
-        checkChildStrikeExit(MotherMentorChildEidExit.E10, "Not found — Other.");
+        checkChildStrikeExit(MotherMentorChildEidExit.E10, "Not found — Other");
         assertFalse(ShadowAlertDialog.getLatestDialog().isShowing());
     }
 
@@ -411,7 +414,7 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
         activity.submitVisit();
         AlertDialog dialog = (AlertDialog) ShadowAlertDialog.getLatestDialog();
         assertTrue(dialog.isShowing());
-        assertEquals("This record will close after saving. Reason: " + reason,
+        assertEquals("This record will close after saving. Reason: " + reason + " for 3 months.",
                 ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
         assertEquals("Cancel", dialog.getButton(AlertDialog.BUTTON_NEGATIVE).getText().toString());
         assertEquals("Save and close", dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());
