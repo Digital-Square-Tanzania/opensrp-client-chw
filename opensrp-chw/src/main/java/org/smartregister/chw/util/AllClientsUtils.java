@@ -52,6 +52,7 @@ import org.smartregister.chw.ayp.dao.AypDao;
 import org.smartregister.chw.cecap.dao.CecapDao;
 import org.smartregister.chw.core.application.CoreChwApplication;
 import org.smartregister.chw.core.dao.AncDao;
+import org.smartregister.chw.core.utils.ChildDBConstants;
 import org.smartregister.chw.core.utils.CoreChildUtils;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.dao.FamilyDao;
@@ -210,21 +211,42 @@ public class AllClientsUtils {
             showShortToast(activity, activity.getString(R.string.error_opening_profile));
         } else {
             String registerType = patient.getDetails().get(REGISTER_TYPE);
-            Intent intent;
-            if (CoreConstants.REGISTER_TYPE.INDEPENDENT.equals(registerType)) {
-                intent = new Intent(activity, AllClientsMemberProfileActivity.class);
-            } else {
-                intent = new Intent(activity, FamilyOtherMemberProfileActivity.class);
-            }
-            intent.putExtras(bundle != null ? bundle : new Bundle());
-            intent.putExtra(Constants.INTENT_KEY.BASE_ENTITY_ID, patient.getCaseId());
-            intent.putExtra(CoreConstants.INTENT_KEY.CHILD_COMMON_PERSON, patient);
-            intent.putExtra(Constants.INTENT_KEY.FAMILY_HEAD, familyHead);
-            intent.putExtra(Constants.INTENT_KEY.PRIMARY_CAREGIVER, primaryCaregiver);
-            intent.putExtra(Constants.INTENT_KEY.VILLAGE_TOWN, patient.getDetails().get(OpdDbConstants.KEY.HOME_ADDRESS));
-            passToolbarTitle(activity, intent);
-            activity.startActivity(intent);
+            launchGenericProfile(activity, patient, bundle, familyHead, primaryCaregiver,
+                    CoreConstants.REGISTER_TYPE.INDEPENDENT.equals(registerType));
         }
+    }
+
+    public static void goToGenericMemberProfile(Activity activity, CommonPersonObjectClient patient,
+                                                FamilyDetailsModel family) {
+        String entityType = Utils.getValue(patient.getColumnmaps(), DBConstants.KEY.ENTITY_TYPE, false);
+        String familyId = family == null ? null : family.getBaseEntityId();
+        if (StringUtils.isBlank(familyId)) {
+            familyId = Utils.getValue(patient.getColumnmaps(), ChildDBConstants.KEY.RELATIONAL_ID, false);
+        }
+        boolean independent = ENTITY_TYPE_EC_INDEPENDENT_CLIENT.equalsIgnoreCase(entityType)
+                || (StringUtils.isBlank(entityType) && StringUtils.isBlank(familyId));
+        Bundle bundle = new Bundle();
+        bundle.putString(Constants.INTENT_KEY.FAMILY_BASE_ENTITY_ID, familyId);
+        if (family != null) {
+            bundle.putString(Constants.INTENT_KEY.FAMILY_NAME, family.getFamilyName());
+        }
+        launchGenericProfile(activity, patient, bundle,
+                family == null ? null : family.getFamilyHead(),
+                family == null ? null : family.getPrimaryCareGiver(), independent);
+    }
+
+    private static void launchGenericProfile(Activity activity, CommonPersonObjectClient patient,
+            Bundle bundle, String familyHead, String primaryCaregiver, boolean independent) {
+        Intent intent = new Intent(activity, independent
+                ? AllClientsMemberProfileActivity.class : FamilyOtherMemberProfileActivity.class);
+        intent.putExtras(bundle != null ? bundle : new Bundle());
+        intent.putExtra(Constants.INTENT_KEY.BASE_ENTITY_ID, patient.getCaseId());
+        intent.putExtra(CoreConstants.INTENT_KEY.CHILD_COMMON_PERSON, patient);
+        intent.putExtra(Constants.INTENT_KEY.FAMILY_HEAD, familyHead);
+        intent.putExtra(Constants.INTENT_KEY.PRIMARY_CAREGIVER, primaryCaregiver);
+        intent.putExtra(Constants.INTENT_KEY.VILLAGE_TOWN, patient.getDetails().get(OpdDbConstants.KEY.HOME_ADDRESS));
+        passToolbarTitle(activity, intent);
+        activity.startActivity(intent);
     }
 
     @NotNull
