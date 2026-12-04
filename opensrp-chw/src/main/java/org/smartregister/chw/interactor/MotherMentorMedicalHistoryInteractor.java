@@ -10,18 +10,21 @@ import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.application.ChwApplication;
 import org.smartregister.chw.core.CoreBaseAncMedicalHistoryInteractor;
 import org.smartregister.chw.domain.SortableVisit;
+import org.smartregister.chw.mothermentor.dao.MotherMentorChildEidDao;
 import org.smartregister.chw.mothermentor.domain.VisitDetail;
 import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
 import org.smartregister.chw.mothermentor.util.VisitUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
+import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.chw.util.MotherMentorFollowUpVisitUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -55,10 +58,18 @@ public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHist
     private static List<SortableVisit> toSortableVisits(
             List<org.smartregister.chw.mothermentor.domain.Visit> motherMentorVisits) {
         for (org.smartregister.chw.mothermentor.domain.Visit visit : motherMentorVisits) {
-            List<VisitDetail> detailList = VisitUtils.getVisitDetailsOnly(visit.getVisitId());
-            Map<String, List<VisitDetail>> details = VisitUtils.getVisitGroups(detailList);
-            if (MotherMentorFollowUpType.CHILD_EID.getEventType().equals(visit.getVisitType())) {
-                addLinkedChildEidAnswers(visit, details);
+            Map<String, List<VisitDetail>> details;
+            if (MotherMentorChildEidResultEvent.EVENT_TYPE.equals(visit.getVisitType())) {
+                // Standalone result projections omit the timestamps required by the visit-details reader.
+                details = new LinkedHashMap<>();
+                addChildEidAnswers(details, MotherMentorVisitCompletion.observationValues(
+                        MotherMentorChildEidDao.json(visit).optJSONArray("obs")));
+            } else {
+                details = VisitUtils.getVisitGroups(VisitUtils.getVisitDetailsOnly(visit.getVisitId()));
+                if (MotherMentorFollowUpType.CHILD_EID.getEventType().equals(visit.getVisitType())) {
+                    addChildEidAnswers(details, MotherMentorChildEidResultEvent.historyAnswers(
+                            ChwApplication.getInstance().getRepository().getReadableDatabase(), visit));
+                }
             }
             visit.setVisitDetails(details);
         }
@@ -73,10 +84,7 @@ public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHist
         return sortableVisits;
     }
 
-    private static void addLinkedChildEidAnswers(org.smartregister.chw.mothermentor.domain.Visit visit,
-            Map<String, List<VisitDetail>> details) {
-        Map<String, String> answers = MotherMentorChildEidResultEvent.historyAnswers(
-                ChwApplication.getInstance().getRepository().getReadableDatabase(), visit);
+    private static void addChildEidAnswers(Map<String, List<VisitDetail>> details, Map<String, String> answers) {
         for (Map.Entry<String, String> answer : answers.entrySet()) {
             if (TextUtils.isEmpty(answer.getValue()) || (details.containsKey(answer.getKey())
                     && !CHILD_EID_RESULT_FIELDS.contains(answer.getKey()))) continue;

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Show the saved sample date, result date, outcome and ART answer in
+  standalone Child EID History. Build Afya Jamii Beta.15 (code 75) with the
+  same Core and Mother Mentor dependencies as Beta.14.
+  [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1280](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1280) · [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
+
 - Clear both direct Child EID HEI drafts when the maternal CTC answer changes.
   [UCSW-424](https://multica.ai/ucs-workspace/issues/UCSW-424) · [CHW #1277](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1277)
 - Build NACP `1.0.0-Mother-Mentor.Beta.14` (code 74) with Core
