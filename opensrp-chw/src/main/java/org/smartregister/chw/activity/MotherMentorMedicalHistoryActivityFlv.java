@@ -225,13 +225,15 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
             boolean closingMotherVisit = i == visits.size() - 1 && canEditClosingMotherVisit(visit);
             boolean closingDeathVisit = i == visits.size() - 1
                     && canEditDeathVisit(visit, today);
+            boolean closingFollowUp = i == visits.size() - 1 && canEditClosingFollowUp(visit);
             boolean recordedWeaning = childEidWeaningVisitId != null
                     && childEidWeaningVisitId.equals(visit.getVisitId());
             if (isMotherVisit(visit)) edit.setText(R.string.mama_results_edit_visit);
             edit.setVisibility(
                     closingDeathVisit || (i == visits.size() - 1 || recordedWeaning) && !legacyFollowUp
                             && !isReadOnlyLegacyHousehold(visit)
-                            && !isHouseholdReadOnly(visit) && !isPartnerClosed(visit) && !followUpClosed
+                            && !isHouseholdReadOnly(visit)
+                            && (closingFollowUp || !isPartnerClosed(visit) && !followUpClosed)
                             && (closingMotherVisit || !isMotherCardClosed(visit))
                             && !isEarlierMotherEnrollment(visit) && !isEarlierSiblingClosingVisit(visit)
                             && !isEarlierIitEnrollment(visit)
@@ -312,10 +314,12 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
     private void editVisit(Activity activity, Visit visit) {
         boolean motherClosed = isMotherCardClosed(visit);
         boolean closingDeathVisit = canEditDeathVisit(visit, LocalDate.now());
+        boolean closingFollowUp = canEditClosingFollowUp(visit);
         if (StringUtils.isBlank(visit.getBaseEntityId())
                 || !closingDeathVisit && (isReadOnlyLegacyHousehold(visit)
-                || isHouseholdReadOnly(visit) || isPartnerClosed(visit) || iitState().isClosed()
-                || isChildEidClosed(childEidState())
+                || isHouseholdReadOnly(visit)
+                || (!closingFollowUp && (isPartnerClosed(visit) || iitState().isClosed()
+                        || isChildEidClosed(childEidState())))
                 || (motherClosed && !canEditClosingMotherVisit(visit))
                 || isEarlierMotherEnrollment(visit) || isEarlierSiblingClosingVisit(visit)
                 || isEarlierIitEnrollment(visit))) return;
@@ -340,8 +344,12 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
             for (MotherMentorFollowUpType candidate : MotherMentorFollowUpType.values()) {
                 if (candidate.getEventType().equals(visit.getVisitType())) type = candidate;
             }
-            MotherMentorVisitActivity.startMotherMentorFollowUpVisitActivity(
-                    activity, visit.getBaseEntityId(), true, type);
+            if (closingFollowUp && type != MotherMentorFollowUpType.PARTNER) {
+                MotherMentorVisitActivity.editFromHistory(activity, visit.getBaseEntityId(), visit.getVisitId(), type);
+            } else {
+                MotherMentorVisitActivity.startMotherMentorFollowUpVisitActivity(
+                        activity, visit.getBaseEntityId(), true, type);
+            }
         } else {
             MotherMentorVisitActivity.startMotherMentorVisitActivity(
                     activity, visit.getBaseEntityId(), true);
@@ -404,13 +412,23 @@ public class MotherMentorMedicalHistoryActivityFlv extends DefaultAncMedicalHist
                         baseEntityId, visit.getJson());
     }
 
+    private boolean canEditClosingFollowUp(Visit visit) {
+        if (followUpType == null || !followUpType.getEventType().equals(visit.getVisitType())) return false;
+        net.zetetic.database.sqlcipher.SQLiteDatabase db =
+                ChwApplication.getInstance().getRepository().getReadableDatabase();
+        return MotherMentorVisitActivity.canEditClosingFollowUp(
+                db, MotherMentorChildEidDao.findVisit(db, visit.getVisitId()), followUpType);
+    }
+
     private boolean isHouseholdReadOnly(Visit visit) {
         if (!MotherMentorHistoryMapper.isHouseholdVisit(visit)) return false;
         net.zetetic.database.sqlcipher.SQLiteDatabase database =
                 ChwApplication.getInstance().getRepository().getReadableDatabase();
-        return MotherMentorHouseholdClosureRepository.getState(database, visit.getBaseEntityId(), null)
-                .isClosed() || !MotherMentorHouseholdClosureRepository.belongsToCurrentEnrollment(
-                        database, visit.getBaseEntityId(), visit.getJson());
+        if (!MotherMentorHouseholdClosureRepository.belongsToCurrentEnrollment(
+                database, visit.getBaseEntityId(), visit.getJson())) return true;
+        return MotherMentorHouseholdClosureRepository.getState(database, visit.getBaseEntityId(), null).isClosed()
+                && !MotherMentorHouseholdClosureRepository.isSameDayStrikeClosingVisit(
+                        database, MotherMentorChildEidDao.findVisit(database, visit.getVisitId()), LocalDate.now());
     }
 
     private boolean isPartnerClosed(Visit visit) {

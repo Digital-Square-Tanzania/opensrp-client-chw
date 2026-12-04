@@ -17,6 +17,10 @@ public final class MotherMentorMotherClosureDialog {
 
     public static AlertDialog show(
             Context context, MotherMentorMotherClosure state, Runnable confirm, Runnable cancel) {
+        if (MotherMentorMotherClosure.NOT_FOUND_OTHER_3.equals(state.getStatus())) {
+            return MotherMentorConsecutiveClosureDialog.show(context,
+                    MotherMentorMotherClosureLabels.label(context, state.getStatus()), confirm, cancel);
+        }
         return show(context, state, MotherMentorMotherClosureLabels.note(context, state.getStatus()),
                 confirm, cancel);
     }

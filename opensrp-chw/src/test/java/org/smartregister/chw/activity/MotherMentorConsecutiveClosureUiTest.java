@@ -80,7 +80,7 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
                 answers.put(DBConstants.KEY.PARTNER_NOT_FOUND_REASON_OTHER, "Synthetic explanation");
             }
             int strike = index + 1;
-            preview = preview.advance(answers, DAY.plusDays(strike).toString());
+            preview = preview.advance(answers, strikeDay(strike).toString());
             FollowUpVisit visit = followUpVisit(MotherMentorFollowUpType.PARTNER);
             visit.partner = preview;
             checkSave(visit, strike, swahili, label);
@@ -99,20 +99,20 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
     private void checkHouseholdSaveFlows(boolean swahili) {
         MotherMentorHouseholdClosure household = MotherMentorHouseholdClosure.active();
         for (int strike = 1; strike <= 3; strike++) {
-            household = household.advance("repeat", "not_found", "house_closed", DAY.toString());
+            household = household.advance("repeat", "not_found", "house_closed", strikeDay(strike).toString());
             checkSave(householdVisit(household), strike, swahili,
                     swahili ? "Hakuna aliyepatikana (nyumba imefungwa)" : "No one found (house closed)");
         }
         MotherMentorHouseholdClosure other = MotherMentorHouseholdClosure.active();
         for (int strike = 1; strike <= 3; strike++) {
-            other = other.advance("repeat", "not_found", "other", DAY.toString());
+            other = other.advance("repeat", "not_found", "other", strikeDay(strike).toString());
         }
         checkSave(householdVisit(other), 3, swahili,
                 swahili ? "Haijapatikana — Nyingine" : "Not found — Other");
         MotherMentorHouseholdClosure mixed = MotherMentorHouseholdClosure.active()
                 .advance("repeat", "not_found", "house_closed", DAY.toString())
                 .advance("repeat", "not_found", "other", DAY.toString())
-                .advance("repeat", "not_found", "house_closed", DAY.toString());
+                .advance("repeat", "not_found", "house_closed", DAY.plusMonths(3).toString());
         checkSave(householdVisit(mixed), 3, swahili, lostContact(swahili));
     }
 
@@ -130,11 +130,11 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
     private String childStrikeReason(MotherMentorChildEidExit exit, boolean swahili) {
         switch (exit) {
             case E8:
-                return swahili ? "Mlezi amekataa." : "Caregiver refused.";
+                return swahili ? "Mlezi amekataa" : "Caregiver refused";
             case E9:
                 return swahili ? "Hajafika baada ya kukubali" : "Agreed but did not attend";
             default:
-                return swahili ? "Hajapatikana — Nyingine." : "Not found — Other.";
+                return swahili ? "Hajapatikana — Nyingine" : "Not found — Other";
         }
     }
 
@@ -148,7 +148,7 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
         MotherMentorPartnerClosure partnerMixed = MotherMentorPartnerClosure.active()
                 .advance(partnerAnswers("not_found", null, "travelled", null), DAY.toString())
                 .advance(partnerAnswers("not_found", null, "other", null), DAY.toString())
-                .advance(partnerAnswers("not_found", null, "travelled", null), DAY.toString());
+                .advance(partnerAnswers("not_found", null, "travelled", null), DAY.plusMonths(3).toString());
         FollowUpVisit mixedPartner = followUpVisit(MotherMentorFollowUpType.PARTNER);
         mixedPartner.partner = partnerMixed;
         checkSave(mixedPartner, 3, swahili, lostContact(swahili));
@@ -166,7 +166,7 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
         mixedIit.iit = MotherMentorIitState.active()
                 .advance(MotherMentorIitState.Outcome.TRAVELLED, DAY, "", 0)
                 .advance(MotherMentorIitState.Outcome.OTHER, DAY, "", 0)
-                .advance(MotherMentorIitState.Outcome.TRAVELLED, DAY, "", 0);
+                .advance(MotherMentorIitState.Outcome.TRAVELLED, DAY.plusMonths(3), "", 0);
         checkSave(mixedIit, 3, swahili, lostContact(swahili));
     }
 
@@ -175,7 +175,7 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
         Map<String, String> answers = partnerAnswers(status, agreement, reason, attendance);
         MotherMentorPartnerClosure preview = MotherMentorPartnerClosure.active();
         for (int strike = 1; strike <= 3; strike++) {
-            preview = preview.advance(answers, DAY.toString());
+            preview = preview.advance(answers, strikeDay(strike).toString());
             FollowUpVisit visit = followUpVisit(MotherMentorFollowUpType.PARTNER);
             visit.partner = preview;
             checkSave(visit, strike, swahili, label);
@@ -195,11 +195,15 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
     private void checkIit(MotherMentorIitState.Outcome outcome, boolean swahili, String label) {
         MotherMentorIitState preview = MotherMentorIitState.active();
         for (int strike = 1; strike <= 3; strike++) {
-            preview = preview.advance(outcome, DAY.plusDays(strike), "", 0);
+            preview = preview.advance(outcome, strikeDay(strike), "", 0);
             FollowUpVisit visit = followUpVisit(MotherMentorFollowUpType.MOTHER_IIT);
             visit.iit = preview;
             checkSave(visit, strike, swahili, label);
         }
+    }
+
+    private static LocalDate strikeDay(int strike) {
+        return strike == 3 ? DAY.plusMonths(3) : DAY.plusDays(strike - 1);
     }
 
     private String lostContact(boolean swahili) {
@@ -223,7 +227,8 @@ public class MotherMentorConsecutiveClosureUiTest extends BaseUnitTest {
         assertFalse(submit.isEnabled());
         verifyNoInteractions(presenter);
         assertEquals((swahili ? "Rekodi hii itafungwa baada ya kuhifadhi. Sababu: "
-                : "This record will close after saving. Reason: ") + reason,
+                : "This record will close after saving. Reason: ") + reason
+                        + (swahili ? " kwa miezi 3." : " for 3 months."),
                 ((TextView) dialog.findViewById(android.R.id.message)).getText().toString());
         assertEquals(swahili ? "Hifadhi na funga" : "Save and close",
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).getText().toString());

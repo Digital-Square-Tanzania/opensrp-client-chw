@@ -5,11 +5,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.text.TextUtils;
 
+import net.zetetic.database.sqlcipher.SQLiteDatabase;
+
+import org.joda.time.LocalDate;
 import org.json.JSONObject;
 import org.smartregister.chw.application.ChwApplication;
+import org.smartregister.chw.mothermentor.MotherMentorLibrary;
 import org.smartregister.chw.mothermentor.activity.BaseMotherMentorVisitActivity;
 import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
+import org.smartregister.chw.mothermentor.domain.Visit;
 import org.smartregister.chw.mothermentor.interactor.MotherMentorHouseholdVisitInteractor;
 import org.smartregister.chw.mothermentor.presenter.BaseMotherMentorVisitPresenter;
 import org.smartregister.chw.mothermentor.repository.MotherMentorHouseholdClosureRepository;
@@ -29,9 +34,13 @@ public class MotherMentorHouseholdVisitActivity extends BaseMotherMentorVisitAct
 
     public static void startMotherMentorHouseholdVisitActivity(
             Activity activity, String baseEntityId, Boolean editMode) {
-        if (MotherMentorHouseholdClosureRepository.getState(
-                ChwApplication.getInstance().getRepository().getReadableDatabase(), baseEntityId, null)
-                .isClosed()) return;
+        SQLiteDatabase db = ChwApplication.getInstance().getRepository().getReadableDatabase();
+        if (MotherMentorHouseholdClosureRepository.getState(db, baseEntityId, null).isClosed()) {
+            if (!Boolean.TRUE.equals(editMode)) return;
+            Visit latest = MotherMentorLibrary.getInstance().visitRepository().getLatestVisit(
+                    baseEntityId, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+            if (!MotherMentorHouseholdClosureRepository.isSameDayStrikeClosingVisit(db, latest, LocalDate.now())) return;
+        }
         Intent intent = new Intent(activity, MotherMentorHouseholdVisitActivity.class);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.BASE_ENTITY_ID, baseEntityId);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, editMode);

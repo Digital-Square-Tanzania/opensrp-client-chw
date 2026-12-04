@@ -129,10 +129,12 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
             Boolean editMode,
             boolean followUpVisit,
             MotherMentorFollowUpType followUpType) {
-        if (followUpVisit && followUpType == MotherMentorFollowUpType.PARTNER
-                && MotherMentorPartnerClosureRepository.getState(
-                        ChwApplication.getInstance().getRepository().getReadableDatabase(),
-                        baseEntityId, null).isClosed()) return;
+        if (followUpVisit && followUpType == MotherMentorFollowUpType.PARTNER) {
+            SQLiteDatabase db = ChwApplication.getInstance().getRepository().getReadableDatabase();
+            if (MotherMentorPartnerClosureRepository.getState(db, baseEntityId, null).isClosed()
+                    && (!Boolean.TRUE.equals(editMode)
+                            || !canEditClosingFollowUp(db, latestFollowUp(baseEntityId, followUpType), followUpType))) return;
+        }
         Intent intent = new Intent(activity, MotherMentorVisitActivity.class);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.BASE_ENTITY_ID, baseEntityId);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, editMode);
@@ -600,9 +602,16 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
         if (currentEditableDeathVisit() != null) return false;
         boolean motherClosed = isMotherCardClosed();
         String historyVisitId = historyVisitId();
-        if (historyVisitId == null || !Boolean.TRUE.equals(isEditMode) || isFollowUpVisit()) {
-            return motherClosed || isFollowUpCardClosed();
+        if (isFollowUpVisit()) {
+            if (!isFollowUpCardClosed()) return false;
+            if (!Boolean.TRUE.equals(isEditMode)) return true;
+            MotherMentorFollowUpType type = getFollowUpType();
+            Visit latest = latestFollowUp(baseEntityID, type);
+            return latest == null || (historyVisitId != null && !historyVisitId.equals(latest.getVisitId()))
+                    || !canEditClosingFollowUp(
+                            ChwApplication.getInstance().getRepository().getReadableDatabase(), latest, type);
         }
+        if (historyVisitId == null || !Boolean.TRUE.equals(isEditMode)) return motherClosed;
         Visit latest = MotherMentorLibrary.getInstance().visitRepository().getLatestVisit(
                 baseEntityID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
         if (latest == null || !historyVisitId.equals(latest.getVisitId())) return true;
@@ -611,6 +620,36 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
         return motherClosed
                 ? !MotherMentorMotherClosureRepository.isSameDayClosingVisit(db, latest, today)
                 : MotherMentorMotherChildRepository.isEarlierSiblingClosingVisit(db, latest, today);
+    }
+
+    private static Visit latestFollowUp(String memberId, MotherMentorFollowUpType type) {
+        return MotherMentorLibrary.getInstance().visitRepository().getLatestVisit(memberId, type.getEventType());
+    }
+
+    static boolean canEditClosingFollowUp(SQLiteDatabase db, Visit visit, MotherMentorFollowUpType type) {
+        if (visit == null || !type.getEventType().equals(visit.getVisitType())
+                || !Boolean.TRUE.equals(visit.getProcessed())) return false;
+        LocalDate today = LocalDate.now();
+        if (!today.equals(MotherMentorMotherVisitDao.getServiceDate(visit))) return false;
+        String memberId = visit.getBaseEntityId();
+        String visitId = visit.getVisitId();
+        switch (type) {
+            case MOTHER_IIT:
+                MotherMentorIitState iit = MotherMentorIitRepository.getState(db, memberId, null);
+                return iit.isConsecutiveClosure() && today.toString().equals(iit.getClosedDate())
+                        && !MotherMentorIitRepository.getState(db, memberId, visitId).isClosed();
+            case PARTNER:
+                MotherMentorPartnerClosure partner = MotherMentorPartnerClosureRepository.getState(db, memberId, null);
+                return partner.isConsecutiveClosure() && today.toString().equals(partner.getClosedDate())
+                        && !MotherMentorPartnerClosureRepository.getState(db, memberId, visitId).isClosed();
+            case CHILD_EID:
+                MotherMentorChildEidRepository.State child = MotherMentorChildEidRepository.getState(db, memberId, null);
+                MotherMentorChildEidExit exit = child.getVisitExit();
+                return exit != null && exit.isStrikeExit() && today.equals(child.getVisitExitDate())
+                        && !MotherMentorChildEidRepository.getState(db, memberId, visitId).isClosed();
+            default:
+                return false;
+        }
     }
 
     private String historyVisitId() {

@@ -10,8 +10,8 @@ import org.smartregister.chw.R;
 public final class MotherMentorConsecutiveClosureDialog {
     private MotherMentorConsecutiveClosureDialog() {}
 
-    public static void show(Context context, String reason, Runnable save, Runnable cancel) {
-        new AlertDialog.Builder(context)
+    public static AlertDialog show(Context context, String reason, Runnable save, Runnable cancel) {
+        return new AlertDialog.Builder(context)
                 .setMessage(context.getString(R.string.mothermentor_consecutive_closure_message, reason))
                 .setPositiveButton(R.string.mothermentor_consecutive_closure_save, (dialog, which) -> save.run())
                 .setNegativeButton(R.string.mothermentor_consecutive_closure_cancel, (dialog, which) -> cancel.run())
