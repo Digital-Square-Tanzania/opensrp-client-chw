@@ -96,6 +96,8 @@ public class AllClientsMamaKinaraRoutingTest extends BaseUnitTest {
             profiles.verify(() -> MotherMentorProfileActivity.startFollowUpProfile(
                     null, BASE_ENTITY_ID, MotherMentorFollowUpType.CHILD_EID));
             partner.verifyNoInteractions();
+            assertEquals(CoreConstants.REGISTER_TYPE.HPS,
+                    client.getDetails().get(AllClientsRegisterFragment.REGISTER_TYPE));
         }
     }
 

@@ -38,18 +38,18 @@ public class MotherMentorMoveDestinationHistoryTest {
     private void assertHistory(String areaLabel, String facilityLabel) {
         assertHistory(MotherMentorFollowUpType.MOTHER_IIT, IIT_FOLLOW_UP_SCHEMA, "2",
                 IIT_NOT_FOUND_REASON, "moved_area", "moved_facility", IIT_KITUO_KIPYA,
-                areaLabel, facilityLabel, true);
+                areaLabel, facilityLabel);
         assertHistory(MotherMentorFollowUpType.CHILD_EID, CHILD_EID_FOLLOW_UP_SCHEMA, "3",
                 MTOTO_NOT_FOUND_REASON, "moved_area", "moved_facility", MTOTO_NEW_FACILITY,
-                areaLabel, facilityLabel, true);
+                areaLabel, facilityLabel);
         assertHistory(MotherMentorFollowUpType.PARTNER, PARTNER_FOLLOW_UP_SCHEMA, "3",
                 PARTNER_NOT_FOUND_REASON, "moved", "transferred_facility", PARTNER_TRANSFERRED_FACILITY,
-                areaLabel, facilityLabel, false);
+                areaLabel, facilityLabel);
     }
 
     private void assertHistory(MotherMentorFollowUpType type, String schemaKey, String schema,
             String reasonKey, String move, String transfer, String facility,
-            String areaLabel, String facilityLabel, boolean hasLegacyFacility) {
+            String areaLabel, String facilityLabel) {
         Visit visit = new Visit();
         visit.setVisitType(type.getEventType());
         visit.setVisitDetails(new LinkedHashMap<>());
@@ -64,7 +64,7 @@ public class MotherMentorMoveDestinationHistoryTest {
 
         visit.getVisitDetails().remove(FOLLOW_UP_MOVED_AREA);
         answer(visit, facility, "Test facility");
-        if (hasLegacyFacility) {
+        if (type != MotherMentorFollowUpType.PARTNER) {
             rows = mapper.map(visit);
             assertRow(rows, facility, facilityLabel, "Test facility");
             assertFalse(rows.stream().anyMatch(row -> FOLLOW_UP_MOVED_AREA.equals(row.getKey())));

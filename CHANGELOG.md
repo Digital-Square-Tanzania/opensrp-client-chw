@@ -1,36 +1,73 @@
 # Changelog
 
+## Mother Mentor published dependencies — 2026-12-04
+
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-78-MOH-SNAPSHOT` (code 214), which
+  exports Mother Mentor `1.0.0-SNAPSHOT` (code 78).
+- Keep the NACP app at `1.0.0-Mother-Mentor.Beta.12` (code 72).
+
 ## Mother Mentor Todo batch
 
-- Show the saved moved area in Visit History and on closed Mama IIT, Mtoto EID and Mwenzi records, with the existing facility values retained. [CHW #1273](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1273)
-- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-74-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the transitive Mother Mentor batch update and corrected same-day Mama IIT closure replay. [UCSW-414](https://multica.ai/ucs-workspace/issues/UCSW-414)
+- Show the saved moved area in Visit History and on closed Mama IIT, Mtoto EID
+  and Mwenzi records, with the existing facility values retained.
+  [CHW #1273](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1273)
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-74-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for
+  the transitive Mother Mentor batch update and corrected same-day Mama IIT
+  closure replay.
+  [UCSW-414](https://multica.ai/ucs-workspace/issues/UCSW-414)
 
 ## Mama Kinara client enrollment menus
 
-- For the Mama Kinara role, show only eligible PMTCT, Mama IIT and direct Mtoto EID enrollment actions on client profiles. Keep the registration, location and deceased profile actions, and apply the 19-month limit to direct Mtoto EID in these menus. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
-- Apply the same role restriction when Wateja wote opens an existing HPS client's profile. [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
-- Apply Mama Kinara enrollment eligibility and the three profile actions on module profile menus, including after menu refresh. [CHW #1275](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1275)
+- For the Mama Kinara role, show only eligible PMTCT, Mama IIT and direct Mtoto
+  EID enrollment actions on client profiles. Keep the registration, location and
+  deceased profile actions, and apply the 19-month limit to direct Mtoto EID in
+  these menus.
+  [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
+- Apply the same role restriction when Wateja wote opens an existing HPS
+  client's profile.
+  [CHW #1272](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1272)
+- Apply Mama Kinara enrollment eligibility and the three profile actions on
+  module profile menus, including after menu refresh.
+  [CHW #1275](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1275)
 
 ## All Clients for Mama Kinara providers
 
-- Use the same effective Partner state for All Clients tags and profile navigation. A synced closed Partner can open the generic client profile. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
-- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-76-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the transitive Mother Mentor enrollment lookup. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
-- Show the applicable Mother Mentor tag and open its profile for Mama Kinara providers. Open the standard independent or household profile when the client has no applicable Mother Mentor enrollment. [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+- Use the same effective Partner state for All Clients tags and profile
+  navigation. A synced closed Partner can open the generic client profile.
+  [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-76-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for
+  the transitive Mother Mentor enrollment lookup.
+  [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
+- Show the applicable Mother Mentor tag and open its profile for Mama Kinara
+  providers. Open the standard independent or household profile when the client
+  has no applicable Mother Mentor enrollment.
+  [CHW #1276](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1276)
 
 ## PMTCT enrollment wording
 
-- Show “PMTCT Services Enrolment” in English and “Usajili wa huduma za PMTCT” in Kiswahili on member menus and the enrollment wizard. Use a single PMTCT action in the household member menu. [CHW #1271](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1271)
+- Show “PMTCT Services Enrolment” in English and “Usajili wa huduma za PMTCT” in
+  Kiswahili on member menus and the enrollment wizard. Use a single PMTCT action
+  in the household member menu.
+  [CHW #1271](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1271)
 
 ## Mother Mentor enrollment guard
 
-- Hide enrollment actions while the corresponding Mama Kinara or Mama IIT episode is open. Decline stale form submissions and keep earlier closed visits available in History after re-enrollment. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
-- Apply Record Visit availability to the active Mama Kinara episode, even when the previous episode has a visit recorded on the same day. [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Hide enrollment actions while the corresponding Mama Kinara or Mama IIT
+  episode is open. Decline stale form submissions and keep earlier closed visits
+  available in History after re-enrollment.
+  [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
+- Apply Record Visit availability to the active Mama Kinara episode, even when
+  the previous episode has a visit recorded on the same day.
+  [CHW #1270](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1270)
 
 ## Mama Kadi feeding history
 
-- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-75-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for the updated Kiswahili child-feeding label in the form and Visit History. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-75-UCSW-414-TODO-BATCH-MOH-SNAPSHOT` for
+  the updated Kiswahili child-feeding label in the form and Visit History.
+  [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
 - Verify that visit history shows each child's saved feeding answers in English
-  and Kiswahili. [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
+  and Kiswahili.
+  [CHW #1269](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1269)
 
 ## Mother Mentor Batch 2 publication preparation
 
