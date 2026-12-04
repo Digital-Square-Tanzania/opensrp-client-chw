@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Record and confirm the date of death from the Mama Kinara profile menu, show
+  it in Visit History and on closed records, and support same-day corrections.
+  [CHW #1278](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1278)
+
 ## Mother Mentor published dependencies — 2026-12-04
 
 - Use Core `2.2.0-MOTHER-MENTOR-ALPHA-78-MOH-SNAPSHOT` (code 214), which

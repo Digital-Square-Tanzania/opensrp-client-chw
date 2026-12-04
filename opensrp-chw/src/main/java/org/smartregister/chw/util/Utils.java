@@ -201,9 +201,23 @@ public class Utils extends org.smartregister.chw.core.utils.Utils {
 
     static String removeUser(String familyID, JSONObject closeFormJsonString, String providerId,
                              String sourceRemovalId) throws Exception {
+        return removeUser(familyID, closeFormJsonString, providerId, sourceRemovalId, null, null, 0L);
+    }
+
+    static String removeUser(String familyID, JSONObject closeFormJsonString, String providerId,
+                             String sourceRemovalId, org.smartregister.domain.Event previousRemoval,
+                             Date recordedOn, long sourceVersion) throws Exception {
         String res = null;
         Triple<Pair<Date, String>, String, List<Event>> triple = CoreJsonFormUtils.processRemoveMemberEvent(familyID, org.smartregister.family.util.Utils.getAllSharedPreferences(), closeFormJsonString, providerId);
         if (triple != null && triple.getLeft() != null) {
+            for (Event removal : triple.getRight()) {
+                if (recordedOn != null) {
+                    removal.setEventDate(previousRemoval == null || previousRemoval.getEventDate() == null
+                            ? recordedOn : previousRemoval.getEventDate().toDate());
+                    removal.setVersion(sourceVersion);
+                    if (previousRemoval != null) removal.setEventId(previousRemoval.getEventId());
+                }
+            }
             processEvents(triple.getRight(), sourceRemovalId);
 
             if (triple.getLeft().second.equalsIgnoreCase(CoreConstants.EventType.REMOVE_CHILD)) {
@@ -236,7 +250,8 @@ public class Utils extends org.smartregister.chw.core.utils.Utils {
             if (sourceRemovalId != null
                     && syncHelper.getEvents(Collections.singletonList(sourceRemovalId)).stream()
                             .noneMatch(saved -> saved.getEvent() != null
-                                    && sourceRemovalId.equals(saved.getEvent().getFormSubmissionId()))) {
+                                    && sourceRemovalId.equals(saved.getEvent().getFormSubmissionId())
+                                    && e.getVersion() == saved.getEvent().getVersion())) {
                 throw new IllegalStateException("Unable to persist the shared death event");
             }
 

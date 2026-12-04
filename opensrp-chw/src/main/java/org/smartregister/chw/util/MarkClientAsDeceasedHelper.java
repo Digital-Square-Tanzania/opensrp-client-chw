@@ -56,6 +56,15 @@ public final class MarkClientAsDeceasedHelper {
                                String firstName, String middleName, String lastName,
                                String gender, String dateOfDeath,
                                boolean child, String sourceRemovalId) throws Exception {
+        markAsDeceased(context, baseEntityId, firstName, middleName, lastName, gender, dateOfDeath,
+                child, sourceRemovalId, null, null, 0L);
+    }
+
+    static void markAsDeceased(Context context, String baseEntityId,
+                               String firstName, String middleName, String lastName,
+                               String gender, String dateOfDeath, boolean child,
+                               String sourceRemovalId, org.smartregister.domain.Event previousRemoval,
+                               Date recordedOn, long sourceVersion) throws Exception {
         if (StringUtils.isBlank(baseEntityId)) {
             throw new IllegalArgumentException("Client is required");
         }
@@ -84,7 +93,8 @@ public final class MarkClientAsDeceasedHelper {
         String providerId = Utils.context().allSharedPreferences().fetchRegisteredANM();
         String eventType = sourceRemovalId == null
                 ? Utils.removeUser(null, form, providerId)
-                : Utils.removeUser(null, form, providerId, sourceRemovalId);
+                : Utils.removeUser(null, form, providerId, sourceRemovalId,
+                        previousRemoval, recordedOn, sourceVersion);
         if (!expectedEventType.equalsIgnoreCase(eventType)) {
             throw new IllegalStateException("Mark as Deceased did not create " + expectedEventType);
         }

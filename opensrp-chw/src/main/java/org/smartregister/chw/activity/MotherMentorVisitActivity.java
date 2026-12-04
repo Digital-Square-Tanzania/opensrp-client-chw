@@ -38,6 +38,8 @@ import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRe
 import org.smartregister.chw.mothermentor.repository.MotherMentorPartnerClosureRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.chw.mothermentor.util.DBConstants;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorChildEidStatusUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidClosureDialog;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidExit;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidLabels;
@@ -95,7 +97,7 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
         Intent intent = new Intent(activity, MotherMentorVisitActivity.class);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.BASE_ENTITY_ID, memberId);
         intent.putExtra(Constants.ACTIVITY_PAYLOAD.EDIT_MODE, true);
-        intent.putExtra(Constants.ACTIVITY_PAYLOAD.PROFILE_TYPE, Constants.PROFILE_TYPES.MOTHERMENTOR_PROFILE);
+        intent.putExtra(Constants.ACTIVITY_PAYLOAD.PROFILE_TYPE, Constants.PROFILE_TYPES.MOTHERMENTOR_HISTORY_PROFILE);
         intent.putExtra(EXTRA_FOLLOW_UP_VISIT, followUpType != null);
         if (followUpType != null) {
             intent.putExtra(MotherMentorFollowUpType.EXTRA_FOLLOW_UP_TYPE, followUpType.getValue());
@@ -298,6 +300,12 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
     public void submitVisit() {
         if (submitting || closureConfirmationOpen || blockClosedCard() || blockDuplicateIitVisit()
                 || blockNewChildEidVisitWhilePending()) return;
+        Visit closingVisit = currentEditableDeathVisit();
+        if (closingVisit != null && !MotherMentorDeceasedVisitUtils.retainsDeathOutcomes(
+                closingVisit.getJson(), stagedAnswers())) {
+            displayToast(getString(org.smartregister.chw.R.string.mothermentor_keep_death_outcome));
+            return;
+        }
         if (!isFollowUpVisit()) {
             MotherMentorMotherClosure preview = getMotherClosurePreview();
             boolean confirmedPositive = MotherMentorMotherClosureRepository.outcome(stagedAnswers())
@@ -375,6 +383,11 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
             }
         } else if (getFollowUpType() == MotherMentorFollowUpType.CHILD_EID) {
             MotherMentorChildEidExit exit = getChildEidClosurePreview();
+            Map<String, String> answers = stagedAnswers();
+            if (exit == null && (MotherMentorChildEidStatusUtils.isDeath(answers)
+                    || "deceased".equals(answers.get(DBConstants.KEY.FOLLOW_UP_STATUS)))) {
+                exit = MotherMentorChildEidExit.E5;
+            }
             childEidSuccess = exit != null && exit.isSuccess();
             if (exit != null && exit.isStrikeExit()) {
                 confirmConsecutiveClosure(MotherMentorChildEidLabels.closedReason(this, exit.getStatus()));
@@ -573,7 +586,18 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
         return true;
     }
 
+    private Visit currentEditableDeathVisit() {
+        if (!Boolean.TRUE.equals(isEditMode) || baseEntityID == null) return null;
+        String type = isFollowUpVisit() ? getFollowUpType().getEventType()
+                : Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES;
+        Visit latest = MotherMentorLibrary.getInstance().visitRepository().getLatestVisit(baseEntityID, type);
+        String requested = historyVisitId();
+        return MotherMentorDeceasedVisitUtils.isSameDayDeathVisit(latest, LocalDate.now())
+                && (requested == null || requested.equals(latest.getVisitId())) ? latest : null;
+    }
+
     private boolean isCardReadOnly() {
+        if (currentEditableDeathVisit() != null) return false;
         boolean motherClosed = isMotherCardClosed();
         String historyVisitId = historyVisitId();
         if (historyVisitId == null || !Boolean.TRUE.equals(isEditMode) || isFollowUpVisit()) {
@@ -740,7 +764,10 @@ public class MotherMentorVisitActivity extends BaseMotherMentorVisitActivity {
 
     @Override
     protected MemberObject getMemberObject(String baseEntityId) {
-        if (historyVisitId() != null) return MotherMentorDao.getPrimaryMemberForHistory(baseEntityId);
+        if (historyVisitId() != null) {
+            return isFollowUpVisit() ? MotherMentorDao.getFollowUpMemberForHistory(baseEntityId, getFollowUpType())
+                    : MotherMentorDao.getPrimaryMemberForHistory(baseEntityId);
+        }
         MemberObject memberObject = MotherMentorDao.getMember(baseEntityId);
         if (memberObject != null) {
             return memberObject;

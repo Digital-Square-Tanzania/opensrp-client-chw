@@ -27,6 +27,7 @@ import org.smartregister.chw.mothermentor.util.MotherMentorJsonFormUtils;
 import org.smartregister.chw.mothermentor.util.MotherMentorPartnerFollowUpVisitUtils;
 import org.smartregister.clientandeventmodel.Obs;
 import org.smartregister.domain.Event;
+import org.smartregister.domain.db.EventClient;
 import org.smartregister.repository.AllSharedPreferences;
 import org.smartregister.util.JsonFormUtils;
 
@@ -61,15 +62,18 @@ public class MotherMentorDeathPropagationTest {
             library.when(MotherMentorLibrary::getInstance).thenReturn(mentor);
             member.when(() -> MotherMentorChildEidDao.person(database, "partner")).thenReturn(partner);
             death.when(() -> MotherMentorDao.hasRecordedDeath("partner")).thenAnswer(call -> recorded.get());
+            death.when(() -> MotherMentorDao.getClientDeathDate("partner"))
+                    .thenReturn(new LocalDate("2025-05-28").toDate());
             removal.when(() -> MarkClientAsDeceasedHelper.markAsDeceased(eq(context), eq("partner"),
-                    eq("Synthetic"), isNull(), isNull(), eq("Male"), eq("2025-06-02"),
-                    eq(false), anyString())).thenAnswer(call -> {
+                    eq("Synthetic"), isNull(), isNull(), eq("Male"), eq("2025-05-28"),
+                    eq(false), anyString(), isNull(), eq(new LocalDate("2025-06-02").toDate()), anyLong())).thenAnswer(call -> {
                 recorded.set(true);
                 return null;
             });
 
             Event other = partnerVisit("partner", "mother", "other", "2025-06-01");
-            Event deceased = partnerVisit("partner", "mother", "deceased", "2025-06-02");
+            Event deceased = partnerVisit("partner", "mother", "deceased", "2025-06-02",
+                    "tracing", "2025-05-28");
             assertFalse(MotherMentorDeceasedVisitUtils.isDeceased(JsonFormUtils.gson.toJson(other)));
             assertTrue(MotherMentorDeceasedVisitUtils.isDeceased(JsonFormUtils.gson.toJson(deceased)));
             MotherMentorDeathPropagation.process(context, other);
@@ -77,8 +81,8 @@ public class MotherMentorDeathPropagationTest {
             MotherMentorDeathPropagation.process(context, deceased);
 
             removal.verify(() -> MarkClientAsDeceasedHelper.markAsDeceased(eq(context), eq("partner"),
-                    eq("Synthetic"), isNull(), isNull(), eq("Male"), eq("2025-06-02"),
-                    eq(false), anyString()));
+                    eq("Synthetic"), isNull(), isNull(), eq("Male"), eq("2025-05-28"),
+                    eq(false), anyString(), isNull(), eq(new LocalDate("2025-06-02").toDate()), anyLong()));
             removal.verifyNoMoreInteractions();
             member.verify(() -> MotherMentorChildEidDao.person(database, "partner"), times(2));
             member.verifyNoMoreInteractions();
@@ -91,6 +95,11 @@ public class MotherMentorDeathPropagationTest {
 
     static Event partnerVisit(String partnerId, String motherId, String reason, String day, String phase)
             throws Exception {
+        return partnerVisit(partnerId, motherId, reason, day, phase, "");
+    }
+
+    private static Event partnerVisit(String partnerId, String motherId, String reason, String day,
+            String phase, String deathDate) throws Exception {
         String formName = "attendance".equals(phase)
                 ? "mothermentor_partner_arrival" : "mothermentor_partner_follow_up_status";
         JSONObject form;
@@ -104,6 +113,8 @@ public class MotherMentorDeathPropagationTest {
                 .put("value", reason);
         com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(form, KEY.PARTNER_NOT_FOUND_REASON_OTHER)
                 .put("value", "other".equals(reason) ? "Synthetic prior explanation" : "");
+        com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(form, KEY.MOTHERMENTOR_DEATH_DATE)
+                .put("value", deathDate);
         MotherMentorFollowUpType type = MotherMentorFollowUpType.PARTNER;
         org.smartregister.clientandeventmodel.Event event = MotherMentorJsonFormUtils.processVisitJsonForm(
                 mock(AllSharedPreferences.class), partnerId, type.getEventType(),
@@ -143,9 +154,11 @@ public class MotherMentorDeathPropagationTest {
             app.when(CoreChwApplication::getInstance).thenReturn(application);
             child.when(() -> MotherMentorChildEidDao.person(database, "child")).thenReturn(person);
             death.when(() -> MotherMentorDao.hasRecordedDeath("child")).thenAnswer(call -> recorded.get());
+            death.when(() -> MotherMentorDao.getClientDeathDate("child"))
+                    .thenReturn(new LocalDate("2025-06-02").toDate());
             removal.when(() -> MarkClientAsDeceasedHelper.markAsDeceased(eq(context), eq("child"),
                     eq("Synthetic"), isNull(), isNull(), eq("Female"), eq("2025-06-02"),
-                    eq(true), anyString())).thenAnswer(call -> {
+                    eq(true), anyString(), isNull(), eq(new LocalDate("2025-06-08").toDate()), anyLong())).thenAnswer(call -> {
                 recorded.set(true);
                 return null;
             });
@@ -158,10 +171,52 @@ public class MotherMentorDeathPropagationTest {
 
             removal.verify(() -> MarkClientAsDeceasedHelper.markAsDeceased(eq(context), eq("child"),
                     eq("Synthetic"), isNull(), isNull(), eq("Female"), eq("2025-06-02"),
-                    eq(true), anyString()));
+                    eq(true), anyString(), isNull(), eq(new LocalDate("2025-06-08").toDate()), anyLong()));
             removal.verifyNoMoreInteractions();
             verify(database, times(2)).setTransactionSuccessful();
             verify(database, times(2)).endTransaction();
+        }
+    }
+
+    @Test
+    public void newerCorrectionUsesTheExistingRemovalAndOlderReplayCannotReplaceIt() throws Exception {
+        Application context = RuntimeEnvironment.getApplication();
+        CoreChwApplication application = mock(CoreChwApplication.class, RETURNS_DEEP_STUBS);
+        SQLiteDatabase database = mock(SQLiteDatabase.class);
+        when(application.getRepository().getWritableDatabase()).thenReturn(database);
+        Event previousVisit;
+        Event corrected;
+        try (MockedStatic<MotherMentorLibrary> library = mockStatic(MotherMentorLibrary.class)) {
+            library.when(MotherMentorLibrary::getInstance).thenReturn(mock(MotherMentorLibrary.class));
+            previousVisit = partnerVisit("partner", "mother", "deceased", "2025-06-02",
+                    "tracing", "2025-05-28");
+            corrected = partnerVisit("partner", "mother", "deceased", "2025-06-02",
+                    "tracing", "2025-05-30");
+        }
+        String projectionId = java.util.UUID.nameUUIDFromBytes((corrected.getFormSubmissionId() + ":death:partner")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        Event existing = JsonFormUtils.gson.fromJson(new JSONObject().put("baseEntityId", "partner")
+                .put("formSubmissionId", projectionId).put("version", 10).toString(), Event.class);
+        previousVisit.setVersion(10);
+        corrected.setVersion(11);
+        when(application.getEcSyncHelper().getEvents(Collections.singletonList(projectionId)))
+                .thenReturn(Collections.singletonList(new EventClient(existing)));
+        try (MockedStatic<CoreChwApplication> app = mockStatic(CoreChwApplication.class);
+             MockedStatic<MotherMentorDao> death = mockStatic(MotherMentorDao.class);
+             MockedStatic<MotherMentorChildEidDao> member = mockStatic(MotherMentorChildEidDao.class);
+             MockedStatic<MarkClientAsDeceasedHelper> removal = mockStatic(MarkClientAsDeceasedHelper.class)) {
+            app.when(CoreChwApplication::getInstance).thenReturn(application);
+            member.when(() -> MotherMentorChildEidDao.person(database, "partner"))
+                    .thenReturn(Collections.singletonMap(KEY.DOB, "1990-01-01"));
+            death.when(() -> MotherMentorDao.hasRecordedDeath("partner")).thenReturn(true);
+            death.when(() -> MotherMentorDao.getClientDeathDate("partner"))
+                    .thenReturn(new LocalDate("2025-05-30").toDate());
+            MotherMentorDeathPropagation.process(context, previousVisit);
+            MotherMentorDeathPropagation.process(context, corrected);
+            removal.verify(() -> MarkClientAsDeceasedHelper.markAsDeceased(context, "partner",
+                    null, null, null, null, "2025-05-30", false, projectionId, existing,
+                    new LocalDate("2025-06-02").toDate(), 11));
+            removal.verifyNoMoreInteractions();
         }
     }
 
@@ -170,6 +225,7 @@ public class MotherMentorDeathPropagationTest {
                 + "\",\"baseEntityId\":\"child\",\"formSubmissionId\":\"synthetic-visit\","
                 + "\"obs\":[{\"fieldCode\":\"follow_up_status\",\"values\":[\"" + status + "\"]},"
                 + "{\"fieldCode\":\"mama_child_status\",\"values\":[\"" + childStatus + "\"]},"
+                + "{\"fieldCode\":\"" + KEY.MOTHERMENTOR_VISIT_DATE + "\",\"values\":[\"2025-06-08\"]},"
                 + "{\"fieldCode\":\"" + KEY.MAMA_TAREHE_MTOTO_ALIFARIKI
                 + "\",\"values\":[\"02-06-2025\"]}]}";
         return JsonFormUtils.gson.fromJson(json, Event.class);

@@ -4,6 +4,7 @@ import static org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.pa
 import static org.smartregister.chw.mothermentor.util.MotherMentorMotherPregnancyUtils.displayDate;
 
 import android.app.Activity;
+import android.app.DatePickerDialog;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -24,6 +25,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.Toolbar;
 
 import net.zetetic.database.sqlcipher.SQLiteDatabase;
@@ -74,6 +76,10 @@ import org.smartregister.chw.mothermentor.util.MotherMentorVisitCompletion;
 import org.smartregister.chw.mothermentor.util.MotherMentorVisitsUtil;
 import org.smartregister.chw.mothermentor.util.VisitUtils;
 import org.smartregister.chw.util.MarkClientAsDeceasedHelper;
+import org.smartregister.chw.util.MotherMentorDeathPropagation;
+import org.smartregister.domain.Event;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeceasedVisitUtils;
+import org.smartregister.chw.mothermentor.util.MotherMentorDeliveryChildren;
 import org.smartregister.chw.util.MotherMentorDailyVisitUtils;
 import org.smartregister.chw.util.MotherMentorFollowUpVisitUtils;
 import org.smartregister.chw.util.MotherMentorFormWizardUtils;
@@ -81,7 +87,6 @@ import org.smartregister.chw.util.MotherMentorIitClosureDialog;
 import org.smartregister.chw.util.MotherMentorMotherClosureDialog;
 import org.smartregister.chw.util.MotherMentorPartnerClosureText;
 import org.smartregister.commonregistry.CommonPersonObject;
-import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.commonregistry.CommonRepository;
 import org.smartregister.family.util.JsonFormUtils;
 import org.smartregister.family.util.Utils;
@@ -765,6 +770,8 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_CHILD_EID_RESULT) {
+            if (requestCode == JsonFormUtils.REQUEST_CODE_GET_JSON && resultCode == RESULT_OK
+                    && data != null && confirmLegacyFollowUpDeath(requestCode, resultCode, data)) return;
             super.onActivityResult(requestCode, resultCode, data);
             return;
         }
@@ -777,6 +784,38 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         setChildEidResultBusy(true);
         String payload = data.getStringExtra(Constants.JSON_FORM_EXTRA.JSON);
         childProfileExecutors.diskIO().execute(() -> validateChildEidResult(source, payload));
+    }
+
+    private boolean confirmLegacyFollowUpDeath(int requestCode, int resultCode, Intent data) {
+        String payload = data.getStringExtra(Constants.JSON_FORM_EXTRA.JSON);
+        if (TextUtils.isEmpty(payload)) return false;
+        try {
+            JSONObject form = new JSONObject(payload);
+            if (!Constants.EVENT_TYPE.MOTHER_MENTOR_FOLLOW_UP_VISIT.equals(form.optString("encounter_type"))
+                    || MotherMentorMotherChildUtils.field(form, DBConstants.KEY.FOLLOW_UP_OUTCOME) == null) return false;
+            if (!"client_deceased".equals(org.smartregister.chw.mothermentor.util.JsonFormUtils.getValue(
+                    form, DBConstants.KEY.FOLLOW_UP_OUTCOME))) {
+                MotherMentorMotherChildUtils.put(form, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE, "");
+                data.putExtra(Constants.JSON_FORM_EXTRA.JSON, form.toString());
+                return false;
+            }
+            LocalDate today = LocalDate.now();
+            LocalDate earliest = MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                    memberObject.getBaseEntityId(), memberObject.getDob(), null, today);
+            String answer = org.smartregister.chw.mothermentor.util.JsonFormUtils.getValue(
+                    form, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE);
+            if (!MotherMentorDeceasedVisitUtils.validDeathDate(answer, earliest, today)) {
+                displayToast(R.string.mothermentor_death_date_invalid);
+                return true;
+            }
+            showDeathConfirmation(MotherMentorDeceasedVisitUtils.deathDay(answer),
+                    () -> super.onActivityResult(requestCode, resultCode, data));
+            return true;
+        } catch (Exception e) {
+            Timber.w(e, "Unable to read the Mother Mentor follow-up form");
+            displayToast(R.string.mothermentor_death_date_invalid);
+            return true;
+        }
     }
 
     private void validateChildEidResult(String[] source, String payload) {
@@ -1167,9 +1206,11 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         }
         MenuItem remove = menu.findItem(R.id.action_remove_member);
         if (remove != null) {
+            boolean editing = canEditMenuDeath();
+            remove.setTitle(editing ? R.string.mothermentor_edit_death_date : R.string.mothermentor_record_death);
             remove.setVisible(memberObject != null
                     && !TextUtils.equals(memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())
-                    && !hasRecordedDeath() && !isServiceCardClosed());
+                    && (editing || !hasRecordedDeath() && !isServiceCardClosed()));
         }
     }
 
@@ -1182,7 +1223,7 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == R.id.action_remove_member) {
-            if (!hasRecordedDeath() && !isServiceCardClosed()) openRemoveMember();
+            if (canEditMenuDeath() || !hasRecordedDeath() && !isServiceCardClosed()) openDeathDate();
             return true;
         }
         if ((itemId == R.id.action_mothermentor_enroll_iit
@@ -1363,10 +1404,21 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
                     .mothermentor_mother_closed_message);
             return;
         }
-        motherClosureBanner.setText(getString(
+        String summary = getString(
                 org.smartregister.chw.mothermentor.R.string.mothermentor_mother_closed_banner,
                 MotherMentorMotherClosureLabels.label(this, state.isClosed() ? state.getStatus() : null),
-                closedDate));
+                closedDate);
+        if (MotherMentorMotherClosure.CHILD_DECEASED.equals(state.getStatus())) {
+            SQLiteDatabase db = ChwApplication.getInstance().getRepository().getReadableDatabase();
+            LocalDate today = LocalDate.fromDateFields(getVisitAvailabilityDate());
+            for (MotherMentorMotherChildRepository.State child : MotherMentorMotherChildRepository
+                    .getStates(db, memberObject.getBaseEntityId(), null, today)) {
+                if (child.getChildDeathDate() == null) continue;
+                summary += "\n" + MotherMentorDeliveryChildren.label(this, child.getNumber(), child.getSex())
+                        + " · " + getString(R.string.mothermentor_death_date_value, displayDate(child.getChildDeathDate()));
+            }
+        }
+        motherClosureBanner.setText(summary);
     }
 
     protected MotherMentorIitState loadIitState(String excludedVisitId) {
@@ -1506,7 +1558,18 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         TextView status = findViewById(org.smartregister.chw.mothermentor.R.id.family_mothermentor_head);
         if (status == null) return;
         if (deceased) {
-            status.setText(org.smartregister.chw.mothermentor.R.string.mothermentor_status_deceased);
+            String label = getString(org.smartregister.chw.mothermentor.R.string.mothermentor_status_deceased);
+            Date deathDate = memberObject == null ? null
+                    : MotherMentorDao.getClientDeathDate(memberObject.getBaseEntityId());
+            if (deathDate != null) {
+                label += "\n" + getString(R.string.mothermentor_death_date_value,
+                        displayDate(LocalDate.fromDateFields(deathDate)));
+                LocalDate closed = MotherMentorDao.getDeathRecordedOn(memberObject.getBaseEntityId());
+                if (closed != null) {
+                    label += "\n" + getString(R.string.mothermentor_death_closed_on, displayDate(closed));
+                }
+            }
+            status.setText(label);
         }
         status.setVisibility(deceased ? View.VISIBLE : View.GONE);
     }
@@ -1589,15 +1652,81 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         return context().allSharedPreferences().fetchRegisteredANM();
     }
 
-    private void openRemoveMember() {
+    private boolean canEditMenuDeath() {
+        if (memberObject == null) return false;
+        String id = memberObject.getBaseEntityId();
+        Event death = MotherMentorDeathPropagation.menuDeath(id);
+        if (death == null && hasRecordedDeath()) death = MotherMentorDeathPropagation.legacyFollowUpDeath(id);
+        return MotherMentorDeathPropagation.isMenuDeathEditable(death, LocalDate.now());
+    }
+
+    private void openDeathDate() {
         if (memberObject == null || TextUtils.isEmpty(memberObject.getBaseEntityId())
-                || TextUtils.equals(memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())) return;
-        CommonPersonObjectClient client = org.smartregister.chw.core.utils.Utils
-                .getCommonPersonObjectClient(memberObject.getBaseEntityId());
-        if (client == null) return;
-        IndividualProfileRemoveActivity.startIndividualProfileActivity(this, client,
-                memberObject.getFamilyBaseEntityId(), memberObject.getFamilyHead(),
-                memberObject.getPrimaryCareGiver(), MotherMentorRegisterActivity.class.getCanonicalName());
+                || TextUtils.equals(memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())
+                || deathRecordInProgress) return;
+        String personId = memberObject.getBaseEntityId();
+        LocalDate today = LocalDate.now();
+        LocalDate earliest = MotherMentorDeceasedVisitUtils.earliestDeathDate(personId, memberObject.getDob(),
+                isFollowUpProfile() ? getFollowUpType() : null, today);
+        if (earliest != null && earliest.isAfter(today)) {
+            displayToast(R.string.mothermentor_death_date_invalid);
+            return;
+        }
+        Date existing = MotherMentorDao.getClientDeathDate(personId);
+        LocalDate initial = existing == null ? today : LocalDate.fromDateFields(existing);
+        if (initial.isAfter(today) || earliest != null && initial.isBefore(earliest)) initial = today;
+        boolean child = isChildEidProfile();
+        DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) -> {
+            LocalDate selection = new LocalDate(year, month + 1, day);
+            if (!MotherMentorDeceasedVisitUtils.validDeathDate(selection.toString(), earliest, LocalDate.now())) {
+                displayToast(R.string.mothermentor_death_date_invalid);
+                return;
+            }
+            showDeathConfirmation(selection, () -> saveMenuDeath(personId, selection, child));
+        }, initial.getYear(), initial.getMonthOfYear() - 1, initial.getDayOfMonth());
+        picker.setTitle(R.string.mothermentor_date_of_death);
+        if (earliest != null) picker.getDatePicker().setMinDate(earliest.toDate().getTime());
+        picker.getDatePicker().setMaxDate(today.toDate().getTime());
+        picker.show();
+    }
+
+    private void showDeathConfirmation(LocalDate date, Runnable save) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.mothermentor_record_death)
+                .setMessage(getString(R.string.mothermentor_death_close_confirm, displayDate(date)))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(org.smartregister.chw.mothermentor.R.string.mothermentor_household_close_confirm,
+                        (dialog, which) -> save.run())
+                .show();
+    }
+
+    private void saveMenuDeath(String personId, LocalDate date, boolean child) {
+        if (deathRecordInProgress || !isDeathRecordSessionActive()) return;
+        deathRecordInProgress = true;
+        String providerId = getDeathRecordProviderId();
+        deathRecordExecutors.diskIO().execute(() -> {
+            try {
+                synchronized (DEATH_RECORD_LOCK) {
+                    if (!isDeathRecordSessionActive()
+                            || !TextUtils.equals(providerId, getDeathRecordProviderId())) return;
+                    MotherMentorDeathPropagation.recordMenuDeath(this, personId, date, child);
+                }
+            } catch (Exception e) {
+                Timber.e(e, "Unable to save the Mother Mentor menu death");
+                deathRecordExecutors.mainThread().execute(() -> {
+                    if (!isFinishing()) displayToast(
+                            org.smartregister.chw.mothermentor.R.string.mothermentor_death_record_failed);
+                });
+            } finally {
+                deathRecordExecutors.mainThread().execute(() -> {
+                    deathRecordInProgress = false;
+                    if (!isFinishing()) {
+                        setupButtons();
+                        invalidateOptionsMenu();
+                    }
+                });
+            }
+        });
     }
 
     private boolean hasCompletedServiceVisitToday() {
@@ -2017,7 +2146,7 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     @Override
     public void refreshMedicalHistory(boolean hasHistory) {
         int visitCount = getMotherMentorVisitHistoryCount();
-        if (visitCount > 0 || isIitProfile() && loadIitState(null).isClosed()) {
+        if (visitCount > 0 || isIitProfile() && loadIitState(null).isClosed() || isClientDeceased()) {
             rlLastVisit.setVisibility(View.VISIBLE);
             view_last_visit_row.setVisibility(View.VISIBLE);
             findViewById(R.id.view_notification_and_referral_row).setVisibility(View.VISIBLE);
@@ -2102,6 +2231,12 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
         if (isPartnerFollowUpClosed() || isClientDeceased()) return;
         try {
             JSONObject form = FormUtils.getFormUtils().getFormJson(formName);
+            if (Constants.FORMS.MOTHERMENTOR_FOLLOWUP_VISIT.equals(formName)) {
+                LocalDate today = LocalDate.now();
+                MotherMentorDeceasedVisitUtils.setDateBounds(this, form, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE,
+                        MotherMentorDeceasedVisitUtils.earliestDeathDate(
+                                memberObject.getBaseEntityId(), memberObject.getDob(), null, today), today);
+            }
             form.put(
                     org.smartregister.util.JsonFormUtils.ENTITY_ID, memberObject.getBaseEntityId());
             startFormActivity(form);
