@@ -5,12 +5,15 @@ import android.text.InputFilter;
 import android.view.View;
 
 import com.vijay.jsonwizard.R;
+import com.vijay.jsonwizard.constants.JsonFormConstants;
 
 import org.joda.time.LocalDate;
 import org.json.JSONException;
+import org.json.JSONObject;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidDirectEnrollment;
 import org.smartregister.chw.mothermentor.util.MotherMentorChildEidHeiUi;
 import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUi;
+import org.smartregister.chw.mothermentor.util.MotherMentorMotherChildUtils;
 import org.smartregister.family.activity.FamilyWizardFormActivity;
 
 import java.util.regex.Pattern;
@@ -20,6 +23,10 @@ import timber.log.Timber;
 
 /** Keeps mother HEI controls in the existing family wizard and delegates domain UI to the library. */
 public class MotherMentorVisitWizardActivity extends FamilyWizardFormActivity {
+    private static final String DIRECT_CTC_KNOWN = "direct_enrollment_mother_ctc_known";
+    private static final String DIRECT_STANDARD_HEI = "direct_enrollment_hei_standard";
+    private static final String DIRECT_NM_HEI = "direct_enrollment_hei_nm";
+
     private final MotherMentorMotherChildUi childUi = new MotherMentorMotherChildUi();
     private final MotherMentorChildEidHeiUi childEidHeiUi = new MotherMentorChildEidHeiUi();
     private boolean refreshingChild;
@@ -28,10 +35,48 @@ public class MotherMentorVisitWizardActivity extends FamilyWizardFormActivity {
     public void addFormDataView(View view) {
         super.addFormDataView(view);
         Object key = view.getTag(R.id.key);
-        if (view instanceof MaskedEditText && ("direct_enrollment_hei_standard".equals(key)
-                || "direct_enrollment_hei_nm".equals(key))) {
+        if (view instanceof MaskedEditText
+                && (DIRECT_STANDARD_HEI.equals(key) || DIRECT_NM_HEI.equals(key))) {
             guardDirectHeiInput((MaskedEditText) view);
         }
+    }
+
+    @Override
+    protected void widgetsWriteValue(String stepName, String key, String value, String entityParent,
+            String entity, String entityId, boolean popup) throws JSONException {
+        if (!popup && "step1".equals(stepName) && DIRECT_CTC_KNOWN.equals(key) && isYesOrNo(value)) {
+            JSONObject choice = MotherMentorMotherChildUtils.field(getmJSONObject(), key);
+            String previous = choice == null ? "" : choice.optString(JsonFormConstants.VALUE);
+            if (isYesOrNo(previous) && !previous.equals(value)) {
+                clearDirectHeiDraft(DIRECT_STANDARD_HEI);
+                clearDirectHeiDraft(DIRECT_NM_HEI);
+            }
+        }
+        super.widgetsWriteValue(stepName, key, value, entityParent, entity, entityId, popup);
+    }
+
+    private void clearDirectHeiDraft(String key) throws JSONException {
+        JSONObject draft = MotherMentorMotherChildUtils.field(getmJSONObject(), key);
+        if (draft == null) return;
+
+        View view = getFormDataView("step1:" + key);
+        if (view instanceof MaskedEditText) {
+            MaskedEditText input = (MaskedEditText) view;
+            input.clearComposingText();
+            input.setTag(R.id.raw_value, null);
+            input.setTag(R.id.previous, null);
+            input.setText("");
+            input.setError(null);
+        }
+        // Clear the model and the native write cache so re-entering the same HEI still saves.
+        draft.put(JsonFormConstants.VALUE, "");
+        super.writeValue("step1", key, "", draft.optString(JsonFormConstants.OPENMRS_ENTITY_PARENT),
+                draft.optString(JsonFormConstants.OPENMRS_ENTITY),
+                draft.optString(JsonFormConstants.OPENMRS_ENTITY_ID), false);
+    }
+
+    private static boolean isYesOrNo(String value) {
+        return "yes".equals(value) || "no".equals(value);
     }
 
     private static void guardDirectHeiInput(MaskedEditText input) {
