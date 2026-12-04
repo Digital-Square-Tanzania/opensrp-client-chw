@@ -10,6 +10,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONTokener;
+import org.smartregister.chw.R;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.anc.domain.VisitDetail;
 import org.smartregister.chw.mothermentor.util.Constants;
@@ -167,6 +168,10 @@ public final class MotherMentorHistoryMapper {
         }
 
         List<Row> rows = new ArrayList<>();
+        if (MotherMentorChildEidResultEvent.EVENT_TYPE.equals(visit.getVisitType())) {
+            addResultDate(rows, recorded, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, R.string.mama_results_date);
+            addResultDate(rows, recorded, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, R.string.mama_results_recorded);
+        }
         Row comments = addFormRows(rows, fields, recorded);
         addHistoricalRows(rows, fields, ignored, recorded);
         if (Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES.equals(visit.getVisitType())) {
@@ -243,6 +248,11 @@ public final class MotherMentorHistoryMapper {
 
     private static String awaitedKey(int child, Stage stage, String field) {
         return MotherMentorDeliveryChildren.observationKey(child, MotherMentorAwaitedResults.key(stage, field));
+    }
+
+    private void addResultDate(List<Row> rows, Map<String, List<VisitDetail>> recorded, String key, int label) {
+        List<String> dates = values(new Field(key, "", false, true), recorded.get(key));
+        if (!dates.isEmpty()) rows.add(new Row(key, context.getString(label), dates, false));
     }
 
     private void addHouseholdClosureRows(List<Row> rows, Map<String, List<VisitDetail>> recorded) {

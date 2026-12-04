@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Open Child EID Visit History after recording a standalone ART result and
+  show the sample and result-recording dates.
+  [UCSW-429](https://multica.ai/ucs-workspace/issues/UCSW-429) · [CHW #1280](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1280) · [CHW #1281](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1281)
 - Let direct Mtoto EID enrollment choose either HEI format, with paste
   validation and optional entry.
   [CHW #1277](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1277)

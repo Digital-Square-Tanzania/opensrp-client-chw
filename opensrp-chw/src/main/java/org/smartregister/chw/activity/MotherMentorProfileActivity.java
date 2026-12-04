@@ -2168,7 +2168,7 @@ public class MotherMentorProfileActivity extends CoreMotherMentorProfileActivity
     private int getMotherMentorVisitHistoryCount() {
         try {
             if (isFollowUpProfile()) {
-                return MotherMentorFollowUpVisitUtils.getVisits(
+                return MotherMentorFollowUpVisitUtils.getHistory(
                                 memberObject.getBaseEntityId(), getFollowUpType())
                         .size();
             }

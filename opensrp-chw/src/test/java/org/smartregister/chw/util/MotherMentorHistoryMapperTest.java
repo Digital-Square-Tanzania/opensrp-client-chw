@@ -54,6 +54,17 @@ public class MotherMentorHistoryMapperTest {
             assertEquals("Mtoto ameanzishiwa matibabu (ART)?", art.getLabel());
             assertEquals(Collections.singletonList("Hapana"), art.getValues());
         }
+
+        Visit standalone = visit(MotherMentorChildEidResultEvent.EVENT_TYPE);
+        answer(standalone, DBConstants.KEY.MTOTO_PENDING_TEST_DATE, "2026-12-04", "");
+        answer(standalone, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE, "2026-12-05", "");
+        answer(standalone, DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE, "2026-12-05", "");
+        List<Row> timeline = mapper().map(standalone);
+        assertEquals(Collections.singletonList("04-12-2026"),
+                row(timeline, DBConstants.KEY.MTOTO_PENDING_TEST_DATE).getValues());
+        assertEquals(Collections.singletonList("05-12-2026"),
+                row(timeline, DBConstants.KEY.MOTHERMENTOR_VISIT_DATE).getValues());
+        assertFalse(keys(timeline).contains(DBConstants.KEY.MTOTO_RESULT_RECEIVED_DATE));
     }
 
     @Test

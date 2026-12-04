@@ -5,7 +5,6 @@ import android.text.TextUtils;
 
 import com.google.gson.Gson;
 
-import org.joda.time.LocalDate;
 import org.smartregister.chw.anc.contract.BaseAncMedicalHistoryContract;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.application.ChwApplication;
@@ -96,13 +95,7 @@ public class MotherMentorMedicalHistoryInteractor extends CoreBaseAncMedicalHist
                 visits = getVisits(memberID, Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES,
                         Constants.EVENT_TYPE.MOTHERMENTOR_CONTACT_VISIT);
             } else {
-                List<org.smartregister.chw.mothermentor.domain.Visit> history =
-                        MotherMentorFollowUpVisitUtils.getVisits(memberID, followUpType);
-                if (followUpType == MotherMentorFollowUpType.CHILD_EID) {
-                    history.addAll(MotherMentorChildEidResultEvent.unlinkedArtHistory(
-                            ChwApplication.getInstance().getRepository().getReadableDatabase(), memberID, LocalDate.now()));
-                }
-                visits = toSortableVisits(history);
+                visits = toSortableVisits(MotherMentorFollowUpVisitUtils.getHistory(memberID, followUpType));
             }
             final List<Visit> allVisits = new ArrayList<>(visits);
             appExecutors.mainThread().execute(() -> callBack.onDataFetched(allVisits));

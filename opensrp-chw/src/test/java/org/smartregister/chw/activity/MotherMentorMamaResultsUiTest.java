@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.app.Application;
+import android.content.Intent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,16 +19,25 @@ import android.widget.TextView;
 import org.joda.time.LocalDate;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.annotation.Config;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.R;
+import org.smartregister.chw.core.application.CoreChwApplication;
+import org.smartregister.chw.mothermentor.domain.MemberObject;
+import org.smartregister.chw.mothermentor.domain.Visit;
+import org.smartregister.chw.mothermentor.repository.MotherMentorChildEidResultEvent;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.Answers;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.Entry;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherResultEvent.PendingTest;
 import org.smartregister.chw.mothermentor.util.MotherMentorHeiSchedule.Stage;
+import org.smartregister.chw.mothermentor.util.MotherMentorFollowUpType;
+import org.smartregister.chw.mothermentor.util.VisitUtils;
+import org.smartregister.repository.Repository;
 import org.smartregister.util.LangUtils;
 
 import java.util.Arrays;
@@ -37,6 +47,36 @@ import java.util.List;
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, qualifiers = "sw")
 public class MotherMentorMamaResultsUiTest {
+    @Test
+    public void childProfileCountsStandaloneArtHistoryWhenThereAreNoFollowUps() {
+        String child = "synthetic-child";
+        MotherMentorFollowUpType type = MotherMentorFollowUpType.CHILD_EID;
+        Intent intent = new Intent().putExtra(MotherMentorProfileActivity.EXTRA_FOLLOW_UP_PROFILE, true)
+                .putExtra(MotherMentorFollowUpType.EXTRA_FOLLOW_UP_TYPE, type.getValue());
+        MotherMentorProfileActivity profile = Robolectric.buildActivity(MotherMentorProfileActivity.class, intent).get();
+        MemberObject member = mock(MemberObject.class);
+        when(member.getBaseEntityId()).thenReturn(child);
+        ReflectionHelpers.setField(profile, "memberObject", member);
+        CoreChwApplication application = mock(CoreChwApplication.class);
+        Repository repository = mock(Repository.class);
+        net.zetetic.database.sqlcipher.SQLiteDatabase database = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
+        when(application.getRepository()).thenReturn(repository);
+        when(repository.getReadableDatabase()).thenReturn(database);
+        try (MockedStatic<CoreChwApplication> applications = Mockito.mockStatic(CoreChwApplication.class);
+                MockedStatic<VisitUtils> visits = Mockito.mockStatic(VisitUtils.class);
+                MockedStatic<MotherMentorChildEidResultEvent> results =
+                        Mockito.mockStatic(MotherMentorChildEidResultEvent.class)) {
+            applications.when(CoreChwApplication::getInstance).thenReturn(application);
+            visits.when(() -> VisitUtils.getVisitsOnly(child, type.getEventType())).thenReturn(Collections.emptyList());
+            results.when(() -> MotherMentorChildEidResultEvent.unlinkedArtHistory(database, child, LocalDate.now()))
+                    .thenReturn(Collections.emptyList(), Collections.singletonList(new Visit()));
+            assertEquals(Integer.valueOf(0),
+                    ReflectionHelpers.<Integer>callInstanceMethod(profile, "getMotherMentorVisitHistoryCount"));
+            assertEquals(Integer.valueOf(1),
+                    ReflectionHelpers.<Integer>callInstanceMethod(profile, "getMotherMentorVisitHistoryCount"));
+        }
+    }
+
     @Test
     public void profileAndResultListKeepOldPendingResultsActionableWithoutAWarning() {
         LangUtils.saveLanguage(RuntimeEnvironment.getApplication(), "sw");
