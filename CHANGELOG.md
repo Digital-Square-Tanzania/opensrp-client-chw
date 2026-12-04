@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-82-MOH-SNAPSHOT`, which exports
+  Mother Mentor `1.0.1-SNAPSHOT`. Keep the requested NACP version name
+  `1.0.0-Mother-Mentor.Beta.13` and version code 76.
+
 - Show the standalone Negative result and both dates in a closed Child EID
   profile's Visit History. Build Afya Jamii Beta.16 (code 76), using Core's
   `2.2.0-MOTHER-MENTOR-ALPHA-81-UCSW-429-BETA16-MOH-SNAPSHOT`.
