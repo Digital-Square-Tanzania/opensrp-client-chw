@@ -39,6 +39,7 @@ import org.smartregister.chw.util.Constants;
 import org.smartregister.chw.util.ReportUtils;
 import org.smartregister.repository.AllSharedPreferences;
 import org.smartregister.util.Cache;
+import org.smartregister.util.LangUtils;
 
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, shadows = MamaKinaraReportAccessTest.PrintShadow.class)
@@ -68,12 +69,14 @@ public class MamaKinaraReportAccessTest {
     @Test
     @Config(qualifiers = "en")
     public void mamaKinaraSeesOnlyHerMonthlyReportInEnglish() {
+        LangUtils.saveLanguage(RuntimeEnvironment.getApplication(), "en");
         assertMamaKinaraReportEntry("REPORTS", "Mama Kinara Monthly Report");
     }
 
     @Test
     @Config(qualifiers = "sw")
     public void mamaKinaraSeesOnlyHerMonthlyReportInKiswahili() {
+        LangUtils.saveLanguage(RuntimeEnvironment.getApplication(), "sw");
         assertMamaKinaraReportEntry("RIPOTI", "Ripoti ya mwezi ya Mama Kinara");
     }
 
