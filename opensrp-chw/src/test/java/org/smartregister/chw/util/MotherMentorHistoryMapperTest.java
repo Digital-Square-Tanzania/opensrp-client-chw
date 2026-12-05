@@ -773,23 +773,28 @@ public class MotherMentorHistoryMapperTest {
     }
 
     @Test @Config(qualifiers = "en")
-    public void mamaKadiHistoryDistinguishesNeverBreastfedFromStoppedInEnglish() {
-        assertMamaKadiFeedingAnswer("never_breastfed", "Never breastfed");
-        assertMamaKadiFeedingAnswer("not_breastfeeding", "Stopped breastfeeding");
+    public void mamaKadiHistoryUsesCurrentEnglishLabelsForSavedFeedingCodes() {
+        assertMamaKadiFeedingAnswer("breastfeeding", "Breastfeeding", "Is breastfed");
+        assertMamaKadiFeedingAnswer("never_breastfed", "legacy caption", "Never breastfed");
+        assertMamaKadiFeedingAnswer("not_breastfeeding", "Stopped breastfeeding", "Has stopped breastfeeding (weaned)");
     }
 
     @Test @Config(qualifiers = "sw")
-    public void mamaKadiHistoryDistinguishesNeverBreastfedFromStoppedInSwahili() {
-        assertMamaKadiFeedingAnswer("never_breastfed", "Hajawahi kunyonyesha");
-        assertMamaKadiFeedingAnswer("not_breastfeeding", "Ameacha kunyonyesha");
+    public void mamaKadiHistoryUsesCurrentSwahiliLabelsForSavedFeedingCodes() {
+        assertMamaKadiFeedingAnswer("breastfeeding", "Ananyonyesha", "Ananyonyeshwa");
+        assertMamaKadiFeedingAnswer("never_breastfed", "legacy caption", "Hajawahi kunyonyesha");
+        assertMamaKadiFeedingAnswer("not_breastfeeding", "Ameacha kunyonyesha", "Ameacha kunyonya");
     }
 
-    private void assertMamaKadiFeedingAnswer(String value, String label) {
-        String key = DBConstants.KEY.MAMA_BREASTFEEDING_STATUS;
-        Visit visit = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
-        answer(visit, DBConstants.KEY.ATTENDANCE_TYPE, "repeat", "");
-        answer(visit, key, value, "stale label");
-        assertEquals(Collections.singletonList(label), row(mapper().map(visit), key).getValues());
+    private void assertMamaKadiFeedingAnswer(String code, String savedLabel, String label) {
+        String field = DBConstants.KEY.MAMA_BREASTFEEDING_STATUS;
+        for (String key : Arrays.asList(field, MotherMentorDeliveryChildren.observationKey(1, field))) {
+            Visit visit = visit(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+            answer(visit, DBConstants.KEY.ATTENDANCE_TYPE, "repeat", "");
+            answer(visit, key, code, savedLabel);
+            assertEquals(Collections.singletonList(label), row(mapper().map(visit), key).getValues());
+            assertEquals(code, visit.getVisitDetails().get(key).get(0).getDetails());
+        }
     }
 
     @Test @Config(qualifiers = "en")
