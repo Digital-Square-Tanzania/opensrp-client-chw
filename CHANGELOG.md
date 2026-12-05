@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-83-MOH-SNAPSHOT`, which exports
-  Mother Mentor `1.0.2-SNAPSHOT` for the re-test updates. Verify the child
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-84-MOH-SNAPSHOT`, which exports
+  Mother Mentor `1.0.3-SNAPSHOT` for the re-test updates, including the
+  native screening notes. Verify the child
   breastfeeding captions in Mama Kadi history for existing records.
   [UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434) · [CHW #1290](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1290)
 
