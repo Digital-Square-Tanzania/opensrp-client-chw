@@ -17,6 +17,8 @@ import com.google.android.material.appbar.AppBarLayout;
 
 import org.apache.commons.lang3.StringUtils;
 import org.smartregister.chw.R;
+import org.smartregister.chw.util.AllClientsUtils;
+import org.smartregister.chw.util.Constants;
 import org.smartregister.chw.util.ReportUtils;
 import org.smartregister.util.LangUtils;
 import org.smartregister.view.customcontrols.CustomFontTextView;
@@ -36,6 +38,11 @@ public class ChwReportsViewActivity  extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!isSelectedReportAllowed(AllClientsUtils.isMamaKinaraUser())) {
+            finish();
+            return;
+        }
+
         setContentView(R.layout.activity_reports_view);
 
         String language = LangUtils.getLanguage(this);
@@ -55,6 +62,22 @@ public class ChwReportsViewActivity  extends AppCompatActivity {
         WebView webView = findViewById(R.id.webview);
         ReportUtils.setReportPeriod(reportDate);
         ReportUtils.loadReportView(reportPath, webView, this, reportType);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!isSelectedReportAllowed(AllClientsUtils.isMamaKinaraUser())) {
+            finish();
+        }
+    }
+
+    private boolean isSelectedReportAllowed(boolean isMamaKinaraUser) {
+        return !isMamaKinaraUser
+                || (Constants.ReportConstants.ReportPaths.MOTHER_MENTOR_REPORT_PATH.equals(
+                        getIntent().getStringExtra(ARG_REPORT_PATH))
+                && Constants.ReportConstants.ReportTypes.MOTHER_MENTOR_REPORT.equals(
+                        getIntent().getStringExtra(ARG_REPORT_TYPE)));
     }
 
     public void setUpToolbar(int reportTitle) {
@@ -92,9 +115,17 @@ public class ChwReportsViewActivity  extends AppCompatActivity {
     public boolean onOptionsItemSelected(MenuItem item) {
         int itemId = item.getItemId();
         if (itemId == R.id.action_print) {
-            if (printWebView != null) {
+            boolean isMamaKinaraUser = AllClientsUtils.isMamaKinaraUser();
+            if (!isSelectedReportAllowed(isMamaKinaraUser)) {
+                finish();
+                return true;
+            }
+
+            WebView reportWebView = printWebView;
+            // The shared print reference may still belong to a previous report while this one loads.
+            if (reportWebView != null && (!isMamaKinaraUser || reportWebView == findViewById(R.id.webview))) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    ReportUtils.printTheWebPage(printWebView, this);
+                    ReportUtils.printTheWebPage(reportWebView, this);
                 } else {
                     Toast.makeText(this, "Not available for device below Android LOLLIPOP", Toast.LENGTH_SHORT).show();
                 }

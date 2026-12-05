@@ -69,6 +69,10 @@ public class AboveFiveChildProfileActivity extends CoreAboveFiveChildProfileActi
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.addHouseholdLocationInfo(this, menu, childBaseEntityId);
+            return true;
+        }
         menu.findItem(R.id.action_malaria_followup_visit).setVisible(false);
         if (ChwApplication.getApplicationFlavor().hasMalaria())
             UtilsFlv.updateMalariaMenuItems(memberObject.getBaseEntityId(), menu);
@@ -84,6 +88,17 @@ public class AboveFiveChildProfileActivity extends CoreAboveFiveChildProfileActi
 
         AllClientsUtils.addTbLeprosyMenuItem(menu, memberObject.getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        if (AllClientsUtils.isMamaKinaraUser()) {
+            AboveFiveChildProfilePresenter childPresenter = (AboveFiveChildProfilePresenter) presenter();
+            AllClientsUtils.updateMotherMentorEnrollmentActions(
+                    this, menu, childPresenter.getChildClient(), childPresenter.getFamilyID());
+        }
+        return prepared;
     }
 
     @Override

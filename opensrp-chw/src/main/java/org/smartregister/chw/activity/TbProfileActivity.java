@@ -269,9 +269,21 @@ public class TbProfileActivity extends CoreTbProfileActivity
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         getMenuInflater().inflate(org.smartregister.chw.core.R.menu.tb_profile_menu, menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                getTbMemberObject().getBaseEntityId(), getTbMemberObject().getFamilyBaseEntityId())) {
+            return true;
+        }
         flavor.updateHivMenuItems(getTbMemberObject().getBaseEntityId(), menu);
         AllClientsUtils.addTbLeprosyMenuItem(menu, getTbMemberObject().getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                getTbMemberObject().getBaseEntityId(), getTbMemberObject().getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

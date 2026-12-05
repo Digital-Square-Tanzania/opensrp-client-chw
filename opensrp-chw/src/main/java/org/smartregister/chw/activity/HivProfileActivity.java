@@ -598,6 +598,17 @@ public class HivProfileActivity extends CoreHivProfileActivity implements Family
         int age = Utils.getAgeFromDate(dob);
 
         getMenuInflater().inflate(org.smartregister.chw.core.R.menu.hiv_profile_menu, menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                getHivMemberObject().getBaseEntityId(), getHivMemberObject().getFamilyBaseEntityId())) {
+            if (menu.findItem(R.id.action_remove_member) == null) {
+                menu.add(Menu.NONE, R.id.action_remove_member, Menu.NONE, R.string.mark_as_deceased)
+                        .setOnMenuItemClickListener(item -> {
+                            removeMember();
+                            return true;
+                        });
+            }
+            return true;
+        }
         menu.findItem(R.id.action_anc_registration).setVisible(isClientEligibleForAnc(getHivMemberObject()) && !AncDao.isANCMember(getHivMemberObject().getBaseEntityId()));
         menu.findItem(R.id.action_pregnancy_out_come).setVisible(isClientEligibleForAnc(getHivMemberObject()) && !PNCDao.isPNCMember(getHivMemberObject().getBaseEntityId()));
         menu.findItem(R.id.action_location_info).setVisible(UpdateDetailsUtil.isIndependentClient(getHivMemberObject().getBaseEntityId()));
@@ -620,6 +631,14 @@ public class HivProfileActivity extends CoreHivProfileActivity implements Family
         }
         AllClientsUtils.addTbLeprosyMenuItem(menu, getHivMemberObject().getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                getHivMemberObject().getBaseEntityId(), getHivMemberObject().getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

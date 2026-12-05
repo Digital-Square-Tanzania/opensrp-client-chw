@@ -11,6 +11,8 @@ import org.joda.time.DateTime;
 import org.joda.time.Period;
 import org.smartregister.chw.R;
 import org.smartregister.chw.core.utils.CoreConstants;
+import org.smartregister.chw.util.AllClientsRegisterClassification;
+import org.smartregister.chw.util.AllClientsUtils;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
 import org.smartregister.family.util.DBConstants;
 import org.smartregister.family.util.Utils;
@@ -21,18 +23,27 @@ import org.smartregister.opd.utils.ConfigurationInstancesHelper;
 import org.smartregister.opd.utils.OpdDbConstants;
 
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 import timber.log.Timber;
 
 public class OpdRegisterProvider extends org.smartregister.opd.provider.OpdRegisterProvider {
     private static final String HARM_REDUCTION_SOBER_HOUSE_REGISTER_TYPE = "Harm Reduction Sober House";
     private final Context context;
+    private final BooleanSupplier isProfileRegister;
 
     private OpdRegisterProviderMetadata opdRegisterProviderMetadata;
 
     public OpdRegisterProvider(@NonNull Context context, @NonNull View.OnClickListener onClickListener, @NonNull View.OnClickListener paginationClickListener) {
+        this(context, onClickListener, paginationClickListener, () -> false);
+    }
+
+    public OpdRegisterProvider(@NonNull Context context, @NonNull View.OnClickListener onClickListener,
+                               @NonNull View.OnClickListener paginationClickListener,
+                               @NonNull BooleanSupplier isProfileRegister) {
         super(context, onClickListener, paginationClickListener);
         this.context = context;
+        this.isProfileRegister = isProfileRegister;
         this.opdRegisterProviderMetadata = ConfigurationInstancesHelper
                 .newInstance(OpdLibrary.getInstance()
                         .getOpdConfiguration()
@@ -45,6 +56,8 @@ public class OpdRegisterProvider extends org.smartregister.opd.provider.OpdRegis
         Map<String, String> patientColumnMaps = commonPersonObjectClient.getColumnmaps();
         String registerType = org.smartregister.util.Utils.getValue(commonPersonObjectClient.getColumnmaps(),
                 OpdDbConstants.KEY.REGISTER_TYPE, true);
+        registerType = AllClientsRegisterClassification.resolve(commonPersonObjectClient,
+                isProfileRegister.getAsBoolean() && AllClientsUtils.isMamaKinaraUser(), registerType);
 
         if (!TextUtils.isEmpty(registerType)) {
             viewHolder.showRegisterType();
@@ -84,6 +97,12 @@ public class OpdRegisterProvider extends org.smartregister.opd.provider.OpdRegis
             return context.getString(R.string.harm_reduction_sober_house);
         } else if (registerType.equalsIgnoreCase(CoreConstants.REGISTER_TYPE.CECAP)) {
             return context.getString(R.string.menu_cecap);
+        } else if (registerType.equalsIgnoreCase(CoreConstants.REGISTER_TYPE.MOTHER_MENTOR)) {
+            return context.getString(R.string.mother_mentor);
+        } else if (registerType.equalsIgnoreCase(CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_CHILD_EID)) {
+            return context.getString(R.string.mothermentor_child_eid_register_tag);
+        } else if (registerType.equalsIgnoreCase(CoreConstants.REGISTER_TYPE.MOTHER_MENTOR_PARTNER)) {
+            return context.getString(R.string.mothermentor_partner_register_tag);
         }
         return registerType;
     }

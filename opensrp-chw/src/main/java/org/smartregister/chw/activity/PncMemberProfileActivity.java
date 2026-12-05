@@ -370,6 +370,12 @@ public class PncMemberProfileActivity extends CorePncMemberProfileActivity imple
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        if (AllClientsUtils.isMamaKinaraUser()) {
+            getMenuInflater().inflate(org.smartregister.chw.core.R.menu.pnc_member_profile_menu, menu);
+            AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                    memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId());
+            return true;
+        }
         super.onCreateOptionsMenu(menu);
         flavor.onCreateOptionsMenu(menu, memberObject.getBaseEntityId());
         if (ChwApplication.getApplicationFlavor().hasHIVST()) {
@@ -390,6 +396,14 @@ public class PncMemberProfileActivity extends CorePncMemberProfileActivity imple
 
         AllClientsUtils.addTbLeprosyMenuItem(menu, memberObject.getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

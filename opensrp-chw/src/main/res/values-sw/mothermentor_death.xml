@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mothermentor_record_death">Rekodi kifo cha mteja</string>
+    <string name="mothermentor_edit_death_date">Hariri tarehe ya kifo</string>
+    <string name="mothermentor_date_of_death">Tarehe ya kifo</string>
+    <string name="mothermentor_death_date_value">Tarehe ya kifo: %1$s</string>
+    <string name="mothermentor_death_close_confirm">Tarehe ya kifo: %1$s\nHifadhi na ufunge rekodi ya mteja?</string>
+    <string name="mothermentor_death_date_invalid">Weka tarehe ya kifo kuanzia tarehe ya usajili au kuzaliwa hadi leo.</string>
+    <string name="mothermentor_keep_death_outcome">Kifo kimesharekodiwa. Unaweza kusahihisha tarehe ya kifo leo.</string>
+    <string name="mothermentor_death_closed_on">Ilifungwa tarehe: %1$s</string>
+</resources>
