@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-84-MOH-SNAPSHOT`, which exports
-  Mother Mentor `1.0.3-SNAPSHOT` for the re-test updates, including the
-  native screening notes. Verify the child
-  breastfeeding captions in Mama Kadi history for existing records.
+- Use Core `2.2.0-MOTHER-MENTOR-ALPHA-85-MOH-SNAPSHOT` to bring the Child
+  EID HEI reopen and dated standalone confirmation History fixes into
+  Afya Jamii Beta.13. The batch also includes the child breastfeeding
+  captions for existing Mama Kadi records.
   [UCSW-434](https://multica.ai/ucs-workspace/issues/UCSW-434) · [CHW #1290](https://github.com/Digital-Square-Tanzania/opensrp-client-chw/issues/1290)
 
 - Use Core `2.2.0-MOTHER-MENTOR-ALPHA-82-MOH-SNAPSHOT`, which exports
