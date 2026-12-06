@@ -211,7 +211,7 @@ public class ChwRepositoryFlv {
                     upgradeToVersion54(db);
                     break;
                 case 55:
-                    KvpReportingMigration.upgrade(db, ReportingLibrary.getInstance());
+                    KvpReportingMigration.upgrade(db, ReportingLibrary.getInstance(), newVersion < 76);
                     break;
                 case 56:
                     TbLeprosyReportingMigration.upgrade(db, ReportingLibrary.getInstance());
@@ -266,6 +266,9 @@ public class ChwRepositoryFlv {
                 case 74:
                 case 75:
                     org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository.upgrade(db);
+                    break;
+                case 76:
+                    KvpReportingMigration.repairOverwrittenVisitDates(db);
                     break;
                 default:
                     break;
