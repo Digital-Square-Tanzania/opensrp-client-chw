@@ -9,6 +9,7 @@ import static org.smartregister.util.JsonFormUtils.STEP1;
 import static org.smartregister.util.JsonFormUtils.VALUE;
 import static org.smartregister.util.JsonFormUtils.generateRandomUUIDString;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -148,8 +149,13 @@ public class HpsMobilizationRegisterFragment extends BaseHpsRegisterFragment {
         toolbar.setContentInsetStartWithNavigation(0);
         NavigationMenu.getInstance(getActivity(), null, toolbar);
 
+        android.view.View requestingView = getView();
         try {
-            new Handler(Looper.getMainLooper()).postDelayed(this::setUpAdapter, 2000);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (getView() == requestingView) {
+                    setUpAdapter();
+                }
+            }, 2000);
         } catch (Exception e) {
             Timber.e(e);
         }
@@ -157,9 +163,13 @@ public class HpsMobilizationRegisterFragment extends BaseHpsRegisterFragment {
 
 
     protected void setUpAdapter() {
+        Activity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
         List<HpsMobilizationSessionModel> hpsMobilizationSessionModels = HpsDao.getHpsMobilizationSessions();
         if (hpsMobilizationSessionModels != null && !hpsMobilizationSessionModels.isEmpty()) {
-            adapter = new HpsMobilizationSessionsRegisterAdapter(hpsMobilizationSessionModels, requireActivity());
+            adapter = new HpsMobilizationSessionsRegisterAdapter(hpsMobilizationSessionModels, activity);
             clientsView.setAdapter(adapter);
             showEmptyState();
         } else {
