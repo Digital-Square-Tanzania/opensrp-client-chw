@@ -4,6 +4,7 @@ import static android.view.View.GONE;
 import static com.vijay.jsonwizard.constants.JsonFormConstants.COUNT;
 import static org.smartregister.util.JsonFormUtils.generateRandomUUIDString;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -140,8 +141,13 @@ public class HpsAnnualCensusRegisterFragment extends BaseHpsRegisterFragment {
         toolbar.setContentInsetStartWithNavigation(0);
         NavigationMenu.getInstance(getActivity(), null, toolbar);
 
+        android.view.View requestingView = getView();
         try {
-            new Handler(Looper.getMainLooper()).postDelayed(this::setUpAdapter, 2000);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (getView() == requestingView) {
+                    setUpAdapter();
+                }
+            }, 2000);
         } catch (Exception e) {
             Timber.e(e);
         }
@@ -149,17 +155,17 @@ public class HpsAnnualCensusRegisterFragment extends BaseHpsRegisterFragment {
 
 
     protected void setUpAdapter() {
+        // The base fragment sets rootView before initial adapter setup in onCreateView.
+        android.view.View requestingView = rootView;
         new HpsAnnualCensusRegisterInteractor().fetchItems(items -> {
-            if (items != null && !items.isEmpty()) {
-                adapter = new HpsAnnualCensusRegisterAdapter(items, requireActivity());
-                clientsView.setAdapter(adapter);
-                showEmptyState();
-            } else {
-                // Clear adapter to show empty state
-                adapter = null;
-                clientsView.setAdapter(null);
+            Activity activity = getActivity();
+            if (activity == null || requestingView == null || getView() != requestingView) {
+                return;
             }
 
+            adapter = items != null && !items.isEmpty()
+                    ? new HpsAnnualCensusRegisterAdapter(items, activity) : null;
+            clientsView.setAdapter(adapter);
             showEmptyState();
             refreshSyncProgressSpinner();
         });
