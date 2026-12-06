@@ -1,6 +1,8 @@
 package org.smartregister.chw.activity;
 
+import android.app.BackgroundServiceStartNotAllowedException;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -27,6 +29,8 @@ import org.smartregister.view.activity.BaseLoginActivity;
 import org.smartregister.view.contract.BaseLoginContract;
 
 import java.util.Objects;
+
+import timber.log.Timber;
 
 public class LoginActivity extends BaseLoginActivity implements BaseLoginContract.View {
 
@@ -124,8 +128,8 @@ public class LoginActivity extends BaseLoginActivity implements BaseLoginContrac
     public void goToHome(boolean remote) {
         if (remote) {
             Utils.startAsyncTask(new SaveTeamLocationsTask(), null);
-            processWeightForHeightZscoreCSV();
         }
+        processWeightForHeightZscoreCSV();
 
         if (hasPinLogin()) {
             startPinHome(remote);
@@ -172,10 +176,34 @@ public class LoginActivity extends BaseLoginActivity implements BaseLoginContrac
     }
 
     private void processWeightForHeightZscoreCSV() {
-        AllSharedPreferences allSharedPreferences = ChwApplication.getInstance().getContext().allSharedPreferences();
-        if (ChwApplication.getApplicationFlavor().hasChildSickForm() && !allSharedPreferences.getPreference(WFH_CSV_PARSED).equals("true")) {
-            WeightForHeightIntentService.startParseWFHZScores(this);
-            allSharedPreferences.savePreference(WFH_CSV_PARSED, "true");
+        if (!ChwApplication.getApplicationFlavor().hasChildSickForm()) {
+            return;
         }
+        AllSharedPreferences allSharedPreferences = ChwApplication.getInstance().getContext().allSharedPreferences();
+        if ("true".equals(allSharedPreferences.getPreference(WFH_CSV_PARSED))) {
+            return;
+        }
+
+        try {
+            WeightForHeightIntentService.startParseWFHZScores(this);
+        } catch (IllegalStateException exception) {
+            if (!isBackgroundServiceStartDenied(exception)) {
+                throw exception;
+            }
+            Timber.w("Weight-for-height import deferred until the next login");
+            return;
+        }
+        allSharedPreferences.savePreference(WFH_CSV_PARSED, "true");
+    }
+
+    private static boolean isBackgroundServiceStartDenied(IllegalStateException exception) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && exception instanceof BackgroundServiceStartNotAllowedException) {
+            return true;
+        }
+        // Before Android 12, the framework reports this denial as a plain IllegalStateException.
+        String message = exception.getMessage();
+        return message != null && message.startsWith("Not allowed to start service ")
+                && message.contains(": app is in background uid ");
     }
 }
