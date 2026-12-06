@@ -1,6 +1,7 @@
 package org.smartregister.chw.activity;
 
 import android.app.Activity;
+import android.os.Looper;
 
 import org.junit.Test;
 import org.robolectric.Robolectric;
@@ -11,9 +12,12 @@ import org.smartregister.CoreLibrary;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.application.TestChwApplication;
 
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
 
 /** Regression coverage for Play vitals crashes when a profile is restored after logout. */
 @Config(sdk = 28, application = ProfileSessionExpiryTest.LoggedOutApplication.class)
@@ -45,6 +49,11 @@ public class ProfileSessionExpiryTest extends BaseUnitTest {
     }
 
     @Test
+    public void hivstProfileRedirectsWithoutRunningPendingProfileSetup() {
+        assertLoggedOutProfile(HivstProfileActivity.class);
+    }
+
+    @Test
     public void childProfileRedirectsWithoutUsingUninitializedMember() {
         assertLoggedOutProfile(ChildProfileActivity.class);
     }
@@ -60,6 +69,7 @@ public class ProfileSessionExpiryTest extends BaseUnitTest {
         // Android may still deliver resume while the login redirect is being processed.
         controller.start().resume();
         assertEquals(2, application.logoutCalls);
+        shadowOf(Looper.getMainLooper()).idleFor(1, TimeUnit.SECONDS);
         controller.pause().stop().destroy();
     }
 
