@@ -390,9 +390,13 @@ public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfile
 
     @Override
     protected void startEditMemberJsonForm(Integer title_resource, CommonPersonObjectClient client) {
+        CommonPersonObjectClient family = getFamilyRegistrationDetails();
+        if (family == null) {
+            Toast.makeText(this, R.string.family_details_not_available, Toast.LENGTH_SHORT).show();
+            return;
+        }
         String titleString = title_resource != null ? getResources().getString(title_resource) : null;
-        CommonPersonObjectClient commonPersonObjectClient = getFamilyRegistrationDetails();
-        String uniqueID = commonPersonObjectClient.getColumnmaps().get(DBConstants.KEY.UNIQUE_ID);
+        String uniqueID = family.getColumnmaps().get(DBConstants.KEY.UNIQUE_ID);
         boolean isPrimaryCareGiver = commonPersonObject.getCaseId().equalsIgnoreCase(primaryCaregiver);
 
         NativeFormsDataBinder binder = new NativeFormsDataBinder(getContext(), commonPersonObject.getCaseId());
