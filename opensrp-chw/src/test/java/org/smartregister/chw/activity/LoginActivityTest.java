@@ -1,8 +1,11 @@
 package org.smartregister.chw.activity;
 
 import android.app.Activity;
+import android.app.BackgroundServiceStartNotAllowedException;
 import android.app.ProgressDialog;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.os.Build;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.widget.Button;
@@ -15,15 +18,20 @@ import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowApplication;
 import org.robolectric.util.ReflectionHelpers;
 import org.smartregister.chw.BaseActivityTest;
 import org.smartregister.chw.R;
+import org.smartregister.chw.application.ChwApplication;
+import org.smartregister.growthmonitoring.service.intent.WeightForHeightIntentService;
+import org.smartregister.repository.AllSharedPreferences;
 import org.smartregister.view.contract.BaseLoginContract;
 
 public class LoginActivityTest extends BaseActivityTest<LoginActivity> {
 
     private static final String STRING_SETTINGS = "Settings";
+    private static final String WFH_CSV_PARSED = "WEIGHT_FOR_HEIGHT_CSV_PARSED";
 
     @Mock
     private Menu menu;
@@ -106,6 +114,43 @@ public class LoginActivityTest extends BaseActivityTest<LoginActivity> {
         }
 
         assertActivityStarted(getActivity(), new AllClientsRegisterActivity());
+    }
+
+    @Test
+    @Config(sdk = {Build.VERSION_CODES.P, Build.VERSION_CODES.S})
+    public void retriesWeightForHeightImportAfterAndroidDeniesBackgroundStart() {
+        LoginActivity loginActivity = Mockito.spy(getActivity());
+        AllSharedPreferences preferences = ChwApplication.getInstance().getContext().allSharedPreferences();
+        preferences.savePreference(WFH_CSV_PARSED, "false");
+
+        IllegalStateException backgroundDenial = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? new BackgroundServiceStartNotAllowedException("Background service start denied")
+                : new IllegalStateException("Not allowed to start service Intent { }: app is in background uid test");
+        ComponentName parser = new ComponentName(loginActivity, WeightForHeightIntentService.class);
+        Mockito.doThrow(backgroundDenial).doReturn(parser)
+                .when(loginActivity).startService(Mockito.any(Intent.class));
+
+        loginActivity.goToHome(true);
+        Assert.assertEquals("false", preferences.getPreference(WFH_CSV_PARSED));
+        Mockito.verify(loginActivity).startActivity(Mockito.any(Intent.class));
+
+        loginActivity.goToHome(false);
+        Assert.assertEquals("true", preferences.getPreference(WFH_CSV_PARSED));
+
+        loginActivity.goToHome(false);
+        Mockito.verify(loginActivity, Mockito.times(2)).startService(Mockito.any(Intent.class));
+    }
+
+    @Test
+    public void unexpectedWeightForHeightStartFailureStillPropagates() {
+        LoginActivity loginActivity = Mockito.spy(getActivity());
+        AllSharedPreferences preferences = ChwApplication.getInstance().getContext().allSharedPreferences();
+        preferences.savePreference(WFH_CSV_PARSED, "false");
+        IllegalStateException unexpected = new IllegalStateException("Unexpected service failure");
+        Mockito.doThrow(unexpected).when(loginActivity).startService(Mockito.any(Intent.class));
+
+        Assert.assertSame(unexpected, Assert.assertThrows(IllegalStateException.class, () -> loginActivity.goToHome(true)));
+        Assert.assertEquals("false", preferences.getPreference(WFH_CSV_PARSED));
     }
 
     @Test
