@@ -60,7 +60,7 @@ public class AncHomeVisitInteractorFlv implements AncHomeVisitInteractor.Flavor 
     private boolean editMode = false;
 
     @Override
-    public LinkedHashMap<String, BaseAncHomeVisitAction> calculateActions(BaseAncHomeVisitContract.View view, MemberObject memberObject, BaseAncHomeVisitContract.InteractorCallBack callBack) throws BaseAncHomeVisitAction.ValidationException {
+    public synchronized LinkedHashMap<String, BaseAncHomeVisitAction> calculateActions(BaseAncHomeVisitContract.View view, MemberObject memberObject, BaseAncHomeVisitContract.InteractorCallBack callBack) throws BaseAncHomeVisitAction.ValidationException {
         context = view.getContext();
         this.memberObject = memberObject;
         this.callBack = callBack;
@@ -104,7 +104,7 @@ public class AncHomeVisitInteractorFlv implements AncHomeVisitInteractor.Flavor 
         }
 
 
-        return actionList;
+        return new LinkedHashMap<>(actionList);
     }
 
     private void evaluateDangerSigns(Map<String, List<VisitDetail>> details,
@@ -556,6 +556,20 @@ public class AncHomeVisitInteractorFlv implements AncHomeVisitInteractor.Flavor 
 
         @Override
         public String postProcess(String s) {
+            synchronized (AncHomeVisitInteractorFlv.this) {
+                updateActions(s);
+                BaseAncHomeVisitAction dangerSigns = actionList.get(context.getString(R.string.anc_home_visit_danger_signs));
+                // Edit-mode construction can process a saved answer before adding the danger signs action.
+                if (dangerSigns != null && dangerSigns.getAncHomeVisitActionHelper() == this) {
+                    LinkedHashMap<String, BaseAncHomeVisitAction> actions = new LinkedHashMap<>(actionList);
+                    BaseAncHomeVisitContract.InteractorCallBack callback = callBack;
+                    new AppExecutors().mainThread().execute(() -> callback.preloadActions(actions));
+                }
+            }
+            return null;
+        }
+
+        private void updateActions(String s) {
             try {
                 if (dangerSignsPresentValue.contains("chk_none")) {
                     actionList.remove(context.getString(R.string.home_visit_facility_referral));
@@ -617,8 +631,6 @@ public class AncHomeVisitInteractorFlv implements AncHomeVisitInteractor.Flavor 
             } catch (BaseAncHomeVisitAction.ValidationException | JSONException e) {
                 Timber.e(e);
             }
-            new AppExecutors().mainThread().execute(() -> callBack.preloadActions(actionList));
-            return null;
         }
 
         @Override
