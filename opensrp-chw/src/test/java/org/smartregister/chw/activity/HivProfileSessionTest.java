@@ -13,6 +13,7 @@ import android.widget.TextView;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
@@ -20,10 +21,8 @@ import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.annotation.Config;
-import org.robolectric.annotation.Implementation;
-import org.robolectric.annotation.Implements;
 import org.robolectric.util.ReflectionHelpers;
-import org.smartregister.Context;
+import org.smartregister.CoreLibrary;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.R;
 import org.smartregister.chw.application.TestChwApplication;
@@ -32,19 +31,27 @@ import org.smartregister.chw.core.utils.ChwNotificationUtil;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.hiv.domain.HivMemberObject;
 import org.smartregister.chw.hiv.util.Constants;
-import org.smartregister.chw.shadows.ContextShadow;
+import org.smartregister.util.Session;
 
-@Config(sdk = 28, application = HivProfileSessionTest.SessionApplication.class,
-        shadows = HivProfileSessionTest.SessionContext.class)
+@Config(sdk = 28, application = HivProfileSessionTest.SessionApplication.class)
 public class HivProfileSessionTest extends BaseUnitTest {
+    private Session session;
+
     @Before
     public void setUp() {
-        SessionContext.loggedOut = false;
+        RuntimeEnvironment.getApplication();
+        session = CoreLibrary.getInstance().context().session();
+        session.setPassword("test-password").start(session.lengthInMilliseconds());
+    }
+
+    @After
+    public void tearDown() {
+        session.setPassword(null).expire();
     }
 
     @Test
     public void expiredSessionRedirectsWithoutBindingOrRefreshingNotifications() {
-        SessionContext.loggedOut = true;
+        session.expire();
         SessionApplication application = (SessionApplication) RuntimeEnvironment.getApplication();
         try (MockedStatic<ChwNotificationUtil> notifications = mockStatic(ChwNotificationUtil.class)) {
             ActivityController<HivProfileActivity> controller = Robolectric.buildActivity(HivProfileActivity.class)
@@ -100,16 +107,6 @@ public class HivProfileSessionTest extends BaseUnitTest {
         @Override
         public void logoutCurrentUser() {
             logoutCount++;
-        }
-    }
-
-    @Implements(Context.class)
-    public static class SessionContext extends ContextShadow {
-        static boolean loggedOut;
-
-        @Implementation
-        public boolean IsUserLoggedOut() {
-            return loggedOut;
         }
     }
 
