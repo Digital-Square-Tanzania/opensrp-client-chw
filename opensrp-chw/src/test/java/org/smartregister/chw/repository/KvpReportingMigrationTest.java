@@ -1,6 +1,7 @@
 package org.smartregister.chw.repository;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -40,7 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
-/** Executes the version-55 migration and every KVP indicator against real SQLite. */
+/** Executes the KVP reporting migrations and indicator queries against real SQLite. */
 @RunWith(RobolectricTestRunner.class)
 @Config(application = Application.class, sdk = 28, manifest = Config.NONE)
 public class KvpReportingMigrationTest {
@@ -76,7 +77,8 @@ public class KvpReportingMigrationTest {
                 + "formSubmissionId TEXT, baseEntityId TEXT, eventDate TEXT, updatedAt TEXT)");
         db.execSQL("CREATE TABLE indicators (indicator_code TEXT, description TEXT)");
         db.execSQL("CREATE TABLE indicator_queries (indicator_code TEXT, indicator_query TEXT)");
-        db.execSQL("CREATE TABLE indicator_daily_tally (indicator_code TEXT, day TEXT, indicator_value REAL)");
+        db.execSQL("CREATE TABLE indicator_daily_tally (indicator_code TEXT, day TEXT, "
+                + "indicator_value REAL, indicator_grouping TEXT)");
         cipher = mock(net.zetetic.database.sqlcipher.SQLiteDatabase.class);
         when(cipher.rawQuery(anyString(), nullable(String[].class)))
                 .thenAnswer(call -> db.rawQuery(call.getArgument(0), call.getArgument(1)));
@@ -128,6 +130,10 @@ public class KvpReportingMigrationTest {
         assertEquals("03-08-2026", date("visit-a"));
         assertEquals("15-09-2026", date("visit-b"));
         assertTrue(BuildConfig.DATABASE_VERSION >= 55);
+    }
+
+    @Test
+    public void followUpHasOneVisitDateMappingFromTheRecordedObservation() throws Exception {
         JSONArray columns = schemas.get(KvpReportingMigration.FOLLOW_UP_TABLE).getJSONArray("columns");
         int matches = 0;
         for (int i = 0; i < columns.length(); i++) {
@@ -139,7 +145,116 @@ public class KvpReportingMigrationTest {
                 assertEquals("kvp_visit_date", column.getJSONObject("json_mapping").getString("concept"));
             }
         }
-        assertEquals(1, matches);
+        assertEquals("Exactly one mapping must write the KVP visit date", 1, matches);
+    }
+
+    @Test
+    public void version75UpgradeRestoresRecordedVisitMonthAndCountsOnceAfterRetry() throws Exception {
+        db.execSQL("ALTER TABLE ec_kvp_prep_followup ADD COLUMN kvp_visit_date TEXT");
+        reporting.readConfigFile(KvpReportingMigration.REPORT_CONFIG, cipher);
+        String timestamp = "2026-12-01T00:15:00.000+03:00";
+        projection("visit", "client", timestamp);
+        db.execSQL("UPDATE ec_kvp_prep_followup SET visit_type='new_visit', "
+                + "number_of_male_condoms_issued='4', number_of_female_condoms_issued='2'");
+        db.execSQL("INSERT INTO ec_family_member (id, base_entity_id, gender, dob) "
+                + "VALUES ('client', 'client', 'Male', date('now','-12 years'))");
+        db.execSQL("INSERT INTO ec_kvp_prep_register (id, base_entity_id, client_group) "
+                + "VALUES ('client', 'client', 'pwid')");
+        insertEvent("older", "visit", "client",
+                payload("visit", "client", "29-11-2026").put("eventDate", timestamp).toString(),
+                "2026-12-01", "2026-12-01 01:00:00");
+        insertEvent("latest", "visit", "client",
+                payload("visit", "client", "30-11-2026").put("eventDate", timestamp).toString(),
+                "2026-12-01", "2026-12-01 02:00:00");
+        String clients = "kvp-1-10-14-pwid-ME";
+        String condoms = "kvp-5-10-14-pwid-ME";
+        String referrals = "kvp-11-10-14-pwid-ME";
+        tally(clients, "2026-09-30", 4, "KVP");
+        tally(clients, "2026-11-04", 0, "KVP");
+        tally(clients, "2026-11-24", 0, "KVP");
+        tally(referrals, "2026-11-30", 3, "KVP");
+        tally("other-report", "2026-11-30", 9, "Other group");
+        assertEquals("0", scalar(query(clients, "2026-11-30")));
+        ChwRepositoryFlv.onUpgrade(RuntimeEnvironment.getApplication(), cipher, 75, 76);
+        assertTrue(BuildConfig.DATABASE_VERSION >= 76);
+        assertEquals("30-11-2026", date("visit"));
+        assertEquals("2026-10-24 12:00:00", preferences.get(ReportIndicatorDaoImpl.REPORT_LAST_PROCESSED_DATE));
+        int tallyCount = count("indicator_daily_tally");
+        KvpReportingMigration.repairOverwrittenVisitDates(cipher);
+        assertEquals("30-11-2026", date("visit"));
+        assertEquals("1", scalar(query(clients, "2026-11-30")));
+        assertEquals("6", scalar(query(condoms, "2026-11-30")));
+        assertEquals("0", scalar(query(clients, "2026-12-01")));
+        assertNull(scalar(query(condoms, "2026-12-01")));
+        assertEquals(1, count(KvpReportingMigration.FOLLOW_UP_TABLE));
+        assertEquals(queries.size(), count("indicator_queries"));
+        assertEquals(tallyCount, count("indicator_daily_tally"));
+        // November has no event day for the normal worker to replay.
+        assertTally(clients, "2026-11-24", 1, "KVP");
+        assertTally(clients, "2026-11-04", 0, "KVP");
+        assertTally(condoms, "2026-11-30", 6, "KVP");
+        assertTally(clients, "2026-09-30", 4, "KVP");
+        assertTally(referrals, "2026-11-30", 3, "KVP");
+        assertTally("other-report", "2026-11-30", 9, "Other group");
+    }
+
+    @Test
+    public void repairPreservesValidDateAndRequiresAMatchingRetainedVisitObservation() throws Exception {
+        db.execSQL("ALTER TABLE ec_kvp_prep_followup ADD COLUMN kvp_visit_date TEXT");
+        String timestamp = "2026-10-01T09:00:00.000+03:00";
+        projection("already-valid", "client", "24-09-2026");
+        event("valid", "already-valid", "client", "30-09-2026");
+        projection("missing-obs", "client", timestamp);
+        JSONObject missing = payload("missing-obs", "client", "30-09-2026")
+                .put("obs", new JSONArray()).put("eventDate", timestamp);
+        insertEvent("missing", "missing-obs", "client", missing.toString(),
+                "2026-10-01", "2026-10-01 10:00:00");
+        projection("wrong-client", "client", timestamp);
+        insertEvent("other-client", "wrong-client", "other",
+                payload("wrong-client", "other", "30-09-2026").put("eventDate", timestamp).toString(),
+                "2026-10-01", "2026-10-01 10:00:00");
+        projection("no-event", "client", timestamp);
+        KvpReportingMigration.repairOverwrittenVisitDates(cipher);
+        assertEquals("24-09-2026", date("already-valid"));
+        assertEquals(timestamp, date("missing-obs"));
+        assertEquals(timestamp, date("wrong-client"));
+        assertEquals(timestamp, date("no-event"));
+    }
+
+    @Test
+    public void missingLegacyServiceColumnPreservesItsTallyAndOtherIndicatorsStillRecover() throws Exception {
+        // This legacy follow-up projection has the male condom quantity but lacks the female quantity.
+        db.execSQL("DROP TABLE ec_kvp_prep_followup");
+        db.execSQL("CREATE TABLE ec_kvp_prep_followup (id TEXT PRIMARY KEY, base_entity_id TEXT, "
+                + "entity_id TEXT, kvp_visit_date TEXT, visit_type TEXT, number_of_male_condoms_issued TEXT)");
+        String clients = "kvp-1-10-14-pwid-ME";
+        String condoms = "kvp-5-10-14-pwid-ME";
+        String reached = "kvp-3-10-14-pwid-ME";
+        for (String code : new String[]{condoms, clients, reached}) {
+            db.execSQL("INSERT INTO indicator_queries (indicator_code, indicator_query) VALUES (?, ?)",
+                    new Object[]{code, queries.get(code)});
+        }
+        String timestamp = "2026-11-30T09:00:00.000+03:00";
+        projection("visit", "client", timestamp);
+        db.execSQL("UPDATE ec_kvp_prep_followup SET visit_type='new_visit', number_of_male_condoms_issued='4'");
+        insertEvent("original", "visit", "client",
+                payload("visit", "client", "30-11-2026").put("eventDate", timestamp).toString(),
+                "2026-11-30", "2026-11-30 10:00:00");
+        db.execSQL("INSERT INTO ec_family_member (id, base_entity_id, gender, dob) "
+                + "VALUES ('client', 'client', 'Male', date('now','-12 years'))");
+        db.execSQL("INSERT INTO ec_kvp_prep_register (id, base_entity_id, client_group) "
+                + "VALUES ('client', 'client', 'pwid')");
+        tally(condoms, "2026-11-30", 7, "KVP");
+        tally(reached, "2026-11-30", 5, "KVP");
+
+        KvpReportingMigration.repairOverwrittenVisitDates(cipher);
+
+        assertEquals("30-11-2026", date("visit"));
+        assertTally(clients, "2026-11-30", 1, "KVP");
+        assertTally(condoms, "2026-11-30", 7, "KVP");
+        assertEquals("1", scalar(query(reached, "2026-11-30")));
+        assertTally(reached, "2026-11-30", 5, "KVP");
+        assertEquals(3, count("indicator_daily_tally"));
     }
 
     @Test
@@ -308,7 +423,22 @@ public class KvpReportingMigrationTest {
     }
 
     private void tally(String code, String day, int value) {
-        db.execSQL("INSERT INTO indicator_daily_tally VALUES (?, ?, ?)", new Object[] {code, day, value});
+        tally(code, day, value, null);
+    }
+
+    private void tally(String code, String day, int value, String grouping) {
+        db.execSQL("INSERT INTO indicator_daily_tally (indicator_code, day, indicator_value, indicator_grouping) "
+                + "VALUES (?, ?, ?, ?)", new Object[] {code, day, value, grouping});
+    }
+
+    private void assertTally(String code, String day, int value, String grouping) {
+        try (Cursor row = db.rawQuery("SELECT indicator_value, indicator_grouping FROM indicator_daily_tally "
+                + "WHERE indicator_code=? AND day=?", new String[]{code, day})) {
+            assertEquals(code + " on " + day, 1, row.getCount());
+            assertTrue(row.moveToFirst());
+            assertEquals(value, row.getInt(0));
+            assertEquals(grouping, row.getString(1));
+        }
     }
 
     private String date(String submission) {
