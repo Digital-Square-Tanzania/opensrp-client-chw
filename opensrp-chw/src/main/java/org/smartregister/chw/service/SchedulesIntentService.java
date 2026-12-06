@@ -5,8 +5,10 @@ import android.content.Intent;
 
 import androidx.annotation.Nullable;
 
+import org.apache.commons.lang3.StringUtils;
 import org.smartregister.CoreLibrary;
 import org.smartregister.chw.application.ChwApplication;
+import org.smartregister.chw.core.application.CoreChwApplication;
 import org.smartregister.chw.core.utils.CoreConstants;
 import org.smartregister.chw.dao.ScheduleDao;
 import org.smartregister.chw.fp.util.FamilyPlanningConstants;
@@ -40,8 +42,10 @@ public class SchedulesIntentService extends IntentService {
     @Override
     protected void onHandleIntent(@Nullable Intent intent) {
 
-        if (isSyncing())
+        // A scheduled job can start before the encrypted database password is available.
+        if (isSyncing() || StringUtils.isBlank(CoreChwApplication.getInstance().getPassword())) {
             return;
+        }
 
         // execute all children schedules
         executeChildVisitSchedules();
