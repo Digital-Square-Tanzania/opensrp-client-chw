@@ -16,6 +16,7 @@ public class IccmRegisterFragment extends CoreMalariaRegisterFragment {
     @Override
     public void setupViews(View view) {
         super.setupViews(view);
+        view.findViewById(R.id.due_only_layout).setVisibility(View.GONE);
         CustomFontTextView titleView = view.findViewById(org.smartregister.malaria.R.id.txt_title_label);
         if (titleView != null) {
             titleView.setVisibility(View.VISIBLE);
@@ -45,7 +46,7 @@ public class IccmRegisterFragment extends CoreMalariaRegisterFragment {
 
     @Override
     protected void toggleFilterSelection(View dueOnlyLayout) {
-        super.toggleFilterSelection(dueOnlyLayout);
+        // ICCM has no follow-up schedule for the malaria due filter.
     }
 
     @Override
