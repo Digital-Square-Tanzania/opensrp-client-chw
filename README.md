@@ -19,7 +19,7 @@ These instructions will get you a copy of the project up and running on your loc
 
 ### Building the app locally
 
-1. Install the Android SDK tools and a Java 11+ runtime, then export `JAVA_HOME` so Gradle can locate it.
+1. Install the Android SDK tools and JDK 17, then point `JAVA_HOME` at that JDK before running Gradle.
 2. Publish legacy dependencies from the checked-in cache (`legacy-opensrp-libs/`) to your local Maven cache (`mavenLocal()`):
    ```bash
    python3 scripts/sync_local_maven.py --source legacy-opensrp-libs --dest ~/.m2/repository --overwrite

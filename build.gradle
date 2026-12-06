@@ -67,7 +67,7 @@ subprojects {
 
     group = 'org.smartregister'
 
-    ext.androidMinSdkVersion = 22
+    ext.androidMinSdkVersion = 23
     ext.androidCompileSdkVersion = 36
     ext.androidTargetSdkVersion = 36
 

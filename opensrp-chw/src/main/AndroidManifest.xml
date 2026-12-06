@@ -136,15 +136,6 @@
             android:name=".activity.KvpPrEPProfileActivity"
             android:theme="@style/ChwTheme.NoActionBar" />
         <activity
-            android:name=".activity.HarmReductionSoberHouseProfileActivity"
-            android:theme="@style/ChwTheme.NoActionBar" />
-        <activity
-            android:name=".activity.HarmReductionSoberHouseVisitActivity"
-            android:theme="@style/ChwTheme.NoActionBar" />
-        <activity
-            android:name=".activity.HarmReductionSoberHouseVisitHistoryActivity"
-            android:theme="@style/ChwTheme.NoActionBar" />
-        <activity
             android:name=".activity.KvpReportsViewActivity"
             android:exported="false"
             android:theme="@style/ChwTheme.NoActionBar" />
@@ -202,9 +193,6 @@
         <activity
             android:name="org.smartregister.chw.activity.NcdVisitActivity"
             android:exported="false"
-            android:theme="@style/ChwTheme.NoActionBar" />
-        <activity
-            android:name=".activity.NcdRegisterActivity"
             android:theme="@style/ChwTheme.NoActionBar" />
         <activity
             android:name="org.smartregister.chw.activity.NcdCaseManagementVisitActivity"
@@ -904,63 +892,6 @@
 
         <service android:name=".sync.CloseAsrhMembershipIntentService"
             android:foregroundServiceType="dataSync"/>
-        <service android:name="org.smartregister.immunization.service.intent.VaccineIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.immunization.service.intent.RecurringIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.PullUniqueIdsIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.ExtendedSyncIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.SyncLocationsByLevelAndTagsIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.DocumentConfigurationIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.ValidateIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.service.ImageUploadSyncService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".anc.intent.HomeVisitIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".sync.intent.ChwSyncTaskIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.sync.intent.PlanIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".intent.ChwPncCloseDateIntent"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.reporting.service.IndicatorGeneratorIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".service.SchedulesIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".sync.ChwSyncIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".core.service.StockUsageReportService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.growthmonitoring.service.intent.WeightForHeightIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name="org.smartregister.chw.core.sync.intent.SyncClientEventsPerTaskIntentService"
-            android:foregroundServiceType="dataSync"/>
-
-        <service android:name=".sync.intent.PncCloseDateIntentService"
-            android:foregroundServiceType="dataSync"/>
-
         <receiver
             android:name="org.smartregister.view.receiver.ConnectivityChangeReceiver"
             android:exported="true">
