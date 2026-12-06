@@ -183,9 +183,23 @@ public class FPMemberProfileActivity extends CoreFamilyPlanningMemberProfileActi
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        if (AllClientsUtils.isMamaKinaraUser()) {
+            getMenuInflater().inflate(org.smartregister.chw.core.R.menu.family_planning_member_profile_menu, menu);
+            AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                    fpMemberObject.getBaseEntityId(), fpMemberObject.getFamilyBaseEntityId());
+            return true;
+        }
         super.onCreateOptionsMenu(menu);
         AllClientsUtils.addTbLeprosyMenuItem(menu, fpMemberObject.getBaseEntityId());
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                fpMemberObject.getBaseEntityId(), fpMemberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

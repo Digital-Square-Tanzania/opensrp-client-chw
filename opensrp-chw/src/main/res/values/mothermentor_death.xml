@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mothermentor_record_death">Record client death</string>
+    <string name="mothermentor_edit_death_date">Edit date of death</string>
+    <string name="mothermentor_date_of_death">Date of death</string>
+    <string name="mothermentor_death_date_value">Date of death: %1$s</string>
+    <string name="mothermentor_death_close_confirm">Date of death: %1$s\nSave and close the client’s record?</string>
+    <string name="mothermentor_death_date_invalid">Enter a date of death between enrolment or birth and today.</string>
+    <string name="mothermentor_keep_death_outcome">The death has already been recorded. You can correct the date of death today.</string>
+    <string name="mothermentor_death_closed_on">Closed on: %1$s</string>
+</resources>
