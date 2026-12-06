@@ -11,7 +11,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.util.Pair;
 import android.view.Gravity;
 import android.view.Menu;
@@ -350,20 +349,20 @@ public class HivProfileActivity extends CoreHivProfileActivity implements Family
     protected void onCreation() {
         super.onCreation();
         addHivReferralTypes();
+        if (notificationAndReferralRecyclerView != null) {
+            notificationAndReferralRecyclerView.setAdapter(notificationListAdapter);
+            notificationListAdapter.setOnClickListener(this);
+        }
     }
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        notificationAndReferralRecyclerView.setAdapter(notificationListAdapter);
-        notificationListAdapter.setOnClickListener(this);
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        notificationListAdapter.canOpen = true;
-        ChwNotificationUtil.retrieveNotifications(ChwApplication.getApplicationFlavor().hasReferrals(), getHivMemberObject().getBaseEntityId(), this);
+    protected void onResumption() {
+        super.onResumption();
+        if (notificationAndReferralRecyclerView != null) {
+            notificationListAdapter.canOpen = true;
+            ChwNotificationUtil.retrieveNotifications(ChwApplication.getApplicationFlavor().hasReferrals(),
+                    getHivMemberObject().getBaseEntityId(), this);
+        }
 
         //Refreshing the hiv Member object with new data just in-case it was updated in the background
         setHivMemberObject(HivDao.getMember(getHivMemberObject().getBaseEntityId()));
