@@ -285,6 +285,10 @@ public class AypOutSchoolMemberProfileActivity extends CoreAypProfileActivity im
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())) {
+            return true;
+        }
 
         CommonRepository commonRepository = Utils.context().commonrepository(Utils.metadata().familyMemberRegister.tableName);
         final CommonPersonObject commonPersonObject = commonRepository.findByBaseEntityId(memberObject.getBaseEntityId());
@@ -295,6 +299,14 @@ public class AypOutSchoolMemberProfileActivity extends CoreAypProfileActivity im
         AllClientsUtils.addTbLeprosyMenuItem(menu, memberObject.getBaseEntityId());
 
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override

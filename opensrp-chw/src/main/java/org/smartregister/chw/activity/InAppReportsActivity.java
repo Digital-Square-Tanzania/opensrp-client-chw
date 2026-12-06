@@ -21,6 +21,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import org.smartregister.chw.R;
 import org.smartregister.chw.application.ChwApplication;
 import org.smartregister.chw.core.job.ChwIndicatorGeneratingJob;
+import org.smartregister.chw.util.AllClientsUtils;
 import org.smartregister.reporting.domain.TallyStatus;
 import org.smartregister.reporting.event.IndicatorTallyEvent;
 import org.smartregister.repository.AllSharedPreferences;
@@ -35,7 +36,7 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
 
     protected ConstraintLayout cbhsReportsLayout;
 
-    protected ConstraintLayout motherChampionReportsLayout;
+    protected ConstraintLayout motherMentorReportsLayout;
 
     protected ConstraintLayout condomDistributionReports;
 
@@ -64,6 +65,8 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
 
     protected ConstraintLayout hpsReports;
 
+    private View[] reportTiles;
+
     @Override
     protected void onCreation() {
         ChwIndicatorGeneratingJob.scheduleJobImmediately(ChwIndicatorGeneratingJob.TAG);
@@ -74,13 +77,13 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
 
     @Override
     protected void onResumption() {
-        //overridden
+        updateReportVisibility();
     }
 
 
     public void setUpViews() {
         cbhsReportsLayout = findViewById(R.id.cbhs_summary);
-        motherChampionReportsLayout = findViewById(R.id.mother_champion_reports);
+        motherMentorReportsLayout = findViewById(R.id.mother_mentor_reports);
         condomDistributionReports = findViewById(R.id.cdp_reports);
         agywReports = findViewById(R.id.agyw_reports);
         iccmReports = findViewById(R.id.iccm_reports);
@@ -96,6 +99,27 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
         hpsReports = findViewById(R.id.hps_reports);
         textViewLogs = findViewById(R.id.textView_logs);
 
+        reportTiles = new View[]{cbhsReportsLayout, motherMentorReportsLayout, condomDistributionReports,
+                agywReports, iccmReports, ecdReports, sbcReports, harmReductionReports,
+                harmReductionSoberHouseReports, asrhReports, cecapReports, tbLeprosyReports,
+                kvpReports, aypOutSchoolReports, hpsReports};
+        for (View tile : reportTiles) {
+            tile.setOnClickListener(this);
+        }
+    }
+
+    private void updateReportVisibility() {
+        for (View tile : reportTiles) {
+            tile.setVisibility(View.GONE);
+        }
+
+        if (AllClientsUtils.isMamaKinaraUser()) {
+            if (ChwApplication.getApplicationFlavor().hasMotherMentor()) {
+                motherMentorReportsLayout.setVisibility(View.VISIBLE);
+            }
+            return;
+        }
+
         AllSharedPreferences allSharedPreferences = Utils.getAllSharedPreferences();
         SharedPreferences preferences = allSharedPreferences.getPreferences();
         String teamRoleIdentifier = "";
@@ -106,7 +130,9 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
         if (!teamRoleIdentifier.isEmpty()) {
             switch (teamRoleIdentifier) {
                 case "mother_champion":
-                    motherChampionReportsLayout.setVisibility(View.VISIBLE);
+                    if (ChwApplication.getApplicationFlavor().hasMotherMentor()) {
+                        motherMentorReportsLayout.setVisibility(View.VISIBLE);
+                    }
                     break;
                 case "cbhs_provider":
                     cbhsReportsLayout.setVisibility(View.VISIBLE);
@@ -122,8 +148,10 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
                         cbhsReportsLayout.setVisibility(View.VISIBLE);
                     }
 
-                    if (ChwApplication.getApplicationFlavor().hasPmtct()) {
-                        motherChampionReportsLayout.setVisibility(View.VISIBLE);
+                    // Match the Mother Mentor register's availability in NavigationModelFlv.
+                    if (ChwApplication.getApplicationFlavor().hasMotherMentor()
+                            && !"rmncah_provider".equals(teamRoleIdentifier)) {
+                        motherMentorReportsLayout.setVisibility(View.VISIBLE);
                     }
 
                     if (ChwApplication.getApplicationFlavor().hasAGYW()) {
@@ -177,8 +205,8 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
                 cbhsReportsLayout.setVisibility(View.VISIBLE);
             }
 
-            if (ChwApplication.getApplicationFlavor().hasPmtct()) {
-                motherChampionReportsLayout.setVisibility(View.VISIBLE);
+            if (ChwApplication.getApplicationFlavor().hasMotherMentor()) {
+                motherMentorReportsLayout.setVisibility(View.VISIBLE);
             }
 
             if (ChwApplication.getApplicationFlavor().hasAGYW()) {
@@ -226,22 +254,6 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
             }
             ecdReports.setVisibility(View.VISIBLE);
         }
-
-        motherChampionReportsLayout.setOnClickListener(this);
-        condomDistributionReports.setOnClickListener(this);
-        cbhsReportsLayout.setOnClickListener(this);
-        agywReports.setOnClickListener(this);
-        iccmReports.setOnClickListener(this);
-        ecdReports.setOnClickListener(this);
-        sbcReports.setOnClickListener(this);
-        harmReductionReports.setOnClickListener(this);
-        harmReductionSoberHouseReports.setOnClickListener(this);
-        asrhReports.setOnClickListener(this);
-        cecapReports.setOnClickListener(this);
-        tbLeprosyReports.setOnClickListener(this);
-        kvpReports.setOnClickListener(this);
-        hpsReports.setOnClickListener(this);
-        aypOutSchoolReports.setOnClickListener(this);
     }
 
     public void setUpToolbar() {
@@ -272,11 +284,16 @@ public class InAppReportsActivity extends SecuredActivity implements View.OnClic
     @Override
     public void onClick(View v) {
         int id = v.getId();
+        if (AllClientsUtils.isMamaKinaraUser() && id != R.id.mother_mentor_reports) {
+            updateReportVisibility();
+            return;
+        }
+
         // Route each report tile once to keep the back stack clean.
         if (id == R.id.cbhs_summary) {
             startActivity(new Intent(this, CBHSReportsActivity.class));
-        } else if (id == R.id.mother_champion_reports) {
-            startActivity(new Intent(this, MotherChampionReportsActivity.class));
+        } else if (id == R.id.mother_mentor_reports) {
+            startActivity(new Intent(this, MotherMentorReportsActivity.class));
         } else if (id == R.id.cdp_reports) {
             startActivity(new Intent(this, CdpReportsActivity.class));
         } else if (id == R.id.agyw_reports) {

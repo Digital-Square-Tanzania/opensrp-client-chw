@@ -14,6 +14,7 @@ import android.os.Looper;
 import android.os.Bundle;
 import android.util.Pair;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Toast;
@@ -31,6 +32,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.apache.commons.lang3.tuple.Triple;
 import org.smartregister.chw.R;
+import org.smartregister.chw.application.ChwApplication;
 import org.smartregister.chw.core.activity.CoreAllClientsMemberProfileActivity;
 import org.smartregister.chw.core.activity.CoreFamilyProfileActivity;
 import org.smartregister.chw.core.adapter.NotificationListAdapter;
@@ -71,6 +73,8 @@ import java.util.List;
 import timber.log.Timber;
 
 public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfileActivity implements OnRetrieveNotifications {
+    private static final String FORM_MOTHERMENTOR_ENROLL_IIT = "mothermentor_enroll_iit";
+
 
     private final FamilyOtherMemberProfileActivity.Flavor flavor = new FamilyOtherMemberProfileActivityFlv();
     private FamilyMemberFloatingMenu familyFloatingMenu;
@@ -88,15 +92,37 @@ public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfile
     protected void onResume() {
         super.onResume();
         notificationListAdapter.canOpen = true;
-        ChwNotificationUtil.retrieveNotifications(org.smartregister.chw.application.ChwApplication.getApplicationFlavor().hasReferrals(),
+        ChwNotificationUtil.retrieveNotifications(ChwApplication.getApplicationFlavor().hasReferrals(),
                 baseEntityId, this);
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
-        AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        if (AllClientsUtils.restrictProfileMenuForMamaKinara(menu)) {
+            AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
+        } else {
+            AllClientsUtils.updateOptionsMenu(menu, commonPersonObject);
+        }
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMotherMentorEnrollmentItems(menu, commonPersonObject);
+        MotherMentorChildEidRegisterActivity.updateDirectEnrollmentMenu(this, menu, baseEntityId);
+        return prepared;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int itemId = item.getItemId();
+        if (itemId == R.id.action_mother_mentor_enroll_iit) {
+            startMotherMentorEnrollIit();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
 
@@ -126,6 +152,25 @@ public class AllClientsMemberProfileActivity extends CoreAllClientsMemberProfile
     @Override
     protected void startVmmcRegister() {
         //implement
+    }
+
+    @Override
+    protected void startMotherMentorEnrollment() {
+        String gender = AllClientsUtils.getClientGender(baseEntityId);
+        String dob = Utils.getValue(commonPersonObject.getColumnmaps(), DBConstants.KEY.DOB, false);
+        int age = Utils.getAgeFromDate(dob);
+        MotherMentorRegisterActivity.startRegistration(AllClientsMemberProfileActivity.this, baseEntityId, familyBaseEntityId, gender, age);
+    }
+
+    protected void startMotherMentorEnrollIit() {
+        startMotherMentorSecondaryEnrollment(FORM_MOTHERMENTOR_ENROLL_IIT);
+    }
+
+    private void startMotherMentorSecondaryEnrollment(String formName) {
+        String gender = AllClientsUtils.getClientGender(baseEntityId);
+        String dob = Utils.getValue(commonPersonObject.getColumnmaps(), DBConstants.KEY.DOB, false);
+        int age = Utils.getAgeFromDate(dob);
+        MotherMentorRegisterActivity.startRegistration(AllClientsMemberProfileActivity.this, baseEntityId, familyBaseEntityId, gender, age, formName);
     }
 
     @Override

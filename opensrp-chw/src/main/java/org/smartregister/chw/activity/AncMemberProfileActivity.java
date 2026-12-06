@@ -134,6 +134,15 @@ public class AncMemberProfileActivity extends CoreAncMemberProfileActivity imple
     }
 
     @Override
+    protected void initializeNotificationReferralRecyclerView() {
+        super.initializeNotificationReferralRecyclerView();
+        if (notificationAndReferralRecyclerView != null) {
+            notificationAndReferralRecyclerView.setAdapter(notificationListAdapter);
+            notificationListAdapter.setOnClickListener(this);
+        }
+    }
+
+    @Override
     public void setupViews() {
         super.setupViews();
 
@@ -269,6 +278,10 @@ public class AncMemberProfileActivity extends CoreAncMemberProfileActivity imple
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         super.onCreateOptionsMenu(menu);
+        if (AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId())) {
+            return true;
+        }
         int age = memberObject.getAge();
         menu.findItem(R.id.anc_danger_signs_outcome).setVisible(false);
 
@@ -300,6 +313,14 @@ public class AncMemberProfileActivity extends CoreAncMemberProfileActivity imple
 
         AllClientsUtils.addTbLeprosyMenuItem(menu, baseEntityID);
         return true;
+    }
+
+    @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        boolean prepared = super.onPrepareOptionsMenu(menu);
+        AllClientsUtils.updateMamaKinaraProfileMenu(this, menu,
+                memberObject.getBaseEntityId(), memberObject.getFamilyBaseEntityId());
+        return prepared;
     }
 
     @Override // to chw
