@@ -16,7 +16,9 @@ import org.mockito.Mockito;
 import org.smartregister.CoreLibrary;
 import org.smartregister.chw.BaseUnitTest;
 import org.smartregister.chw.mothermentor.repository.MotherMentorHouseholdClosureRepository;
+import org.smartregister.chw.mothermentor.repository.MotherMentorMotherChildRepository;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRepository;
+import org.smartregister.chw.mothermentor.repository.MotherMentorMotherDeliveryRepository;
 import org.smartregister.chw.mothermentor.util.Constants;
 import org.smartregister.domain.Client;
 import org.smartregister.domain.Event;
@@ -34,7 +36,7 @@ public class MotherMentorHouseholdEnrollmentProcessingTest extends BaseUnitTest 
 
     @Test
     public void unrelatedEnrollmentDoesNotRebuildHouseholdState() throws Exception {
-        processEnrollment("Mother Mentor Enrollment", false);
+        processEnrollment(Constants.EVENT_TYPE.MOTHER_MENTOR_ENROLLMENT_FORM, false);
     }
 
     private void processEnrollment(String eventType, boolean household) throws Exception {
@@ -52,6 +54,10 @@ public class MotherMentorHouseholdEnrollmentProcessingTest extends BaseUnitTest 
         doAnswer(call -> { projected.set(true); return true; }).when(processor)
                 .processEvent(event, client, classification);
         try (MockedStatic<CoreLibrary> core = Mockito.mockStatic(CoreLibrary.class);
+             MockedStatic<MotherMentorMotherDeliveryRepository> deliveries =
+                     Mockito.mockStatic(MotherMentorMotherDeliveryRepository.class);
+             MockedStatic<MotherMentorMotherChildRepository> children =
+                     Mockito.mockStatic(MotherMentorMotherChildRepository.class);
              MockedStatic<MotherMentorMotherClosureRepository> mothers =
                      Mockito.mockStatic(MotherMentorMotherClosureRepository.class);
              MockedStatic<MotherMentorHouseholdClosureRepository> closure =
@@ -67,6 +73,8 @@ public class MotherMentorHouseholdEnrollmentProcessingTest extends BaseUnitTest 
                 closure.verify(() -> MotherMentorHouseholdClosureRepository.rebuild(any(), eq("household")));
             } else {
                 closure.verifyNoInteractions();
+                deliveries.verify(() -> MotherMentorMotherDeliveryRepository.rebuild(any(), eq("household")));
+                children.verify(() -> MotherMentorMotherChildRepository.rebuild(any(), eq("household")));
             }
         }
     }

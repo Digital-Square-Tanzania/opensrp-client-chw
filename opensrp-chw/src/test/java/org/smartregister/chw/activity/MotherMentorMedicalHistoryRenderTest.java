@@ -85,6 +85,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
     private static final String COMMENTS = "Counselled mother, partner and child, next visit agreed.";
     private final List<ActivityController<Activity>> controllers = new ArrayList<>();
+    private MockedStatic<MotherMentorDao> deathLookup;
     private MockedStatic<MotherMentorHouseholdClosureRepository> closureRepository;
     private MockedStatic<MotherMentorMotherClosureRepository> motherClosureRepository;
     private MotherMentorHouseholdClosure closure = MotherMentorHouseholdClosure.active();
@@ -92,6 +93,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     @Before
     public void configureClosureRepositories() {
+        deathLookup = Mockito.mockStatic(MotherMentorDao.class);
         closureRepository = Mockito.mockStatic(MotherMentorHouseholdClosureRepository.class);
         motherClosureRepository = Mockito.mockStatic(MotherMentorMotherClosureRepository.class);
         closureRepository.when(() -> MotherMentorHouseholdClosureRepository.getState(
@@ -102,6 +104,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
     @After
     public void closeClosureRepositories() {
+        deathLookup.close();
         closureRepository.close();
         motherClosureRepository.close();
     }
@@ -412,8 +415,7 @@ public class MotherMentorMedicalHistoryRenderTest extends BaseUnitTest {
 
         try (SQLiteDatabase data = SQLiteDatabase.create(null);
                 MockedStatic<MotherMentorLibrary> libraryInstance = Mockito.mockStatic(MotherMentorLibrary.class);
-                MockedStatic<CoreChwApplication> appInstance = Mockito.mockStatic(CoreChwApplication.class);
-                MockedStatic<MotherMentorDao> unrelatedDeathLookup = Mockito.mockStatic(MotherMentorDao.class)) {
+                MockedStatic<CoreChwApplication> appInstance = Mockito.mockStatic(CoreChwApplication.class)) {
             net.zetetic.database.sqlcipher.SQLiteDatabase db = historyDatabase(data);
             data.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, eventDate TEXT,"
                     + " formSubmissionId TEXT, json TEXT)");

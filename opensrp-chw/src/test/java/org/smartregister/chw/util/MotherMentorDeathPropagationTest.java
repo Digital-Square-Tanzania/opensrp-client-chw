@@ -98,7 +98,7 @@ public class MotherMentorDeathPropagationTest {
         return partnerVisit(partnerId, motherId, reason, day, phase, "");
     }
 
-    private static Event partnerVisit(String partnerId, String motherId, String reason, String day,
+    static Event partnerVisit(String partnerId, String motherId, String reason, String day,
             String phase, String deathDate) throws Exception {
         String formName = "attendance".equals(phase)
                 ? "mothermentor_partner_arrival" : "mothermentor_partner_follow_up_status";

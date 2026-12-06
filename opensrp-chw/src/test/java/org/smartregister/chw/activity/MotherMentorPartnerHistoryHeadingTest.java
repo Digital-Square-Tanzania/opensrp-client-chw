@@ -32,6 +32,7 @@ import org.smartregister.chw.R;
 import org.smartregister.chw.anc.domain.Visit;
 import org.smartregister.chw.anc.domain.VisitDetail;
 import org.smartregister.chw.interactor.MotherMentorMedicalHistoryInteractor;
+import org.smartregister.chw.mothermentor.dao.MotherMentorDao;
 import org.smartregister.chw.mothermentor.dao.MotherMentorPartnerFollowUpDao;
 import org.smartregister.chw.mothermentor.domain.MemberObject;
 import org.smartregister.chw.mothermentor.repository.MotherMentorMotherClosureRepository;
@@ -145,7 +146,11 @@ public class MotherMentorPartnerHistoryHeadingTest extends BaseUnitTest {
 
     private LinearLayout renderHistory(MotherMentorMedicalHistoryActivity activity,
             String heading, List<Visit> visits) {
-        View history = activity.renderView(visits);
+        View history;
+        try (MockedStatic<MotherMentorDao> client = mockStatic(MotherMentorDao.class)) {
+            client.when(() -> MotherMentorDao.getClientDeathDate(CLIENT_ID)).thenReturn(null);
+            history = activity.renderView(visits);
+        }
         TextView section = history.findViewById(
                 org.smartregister.chw.core.R.id.customFontTextViewHealthFacilityVisitTitle);
         assertEquals(heading, section.getText().toString());

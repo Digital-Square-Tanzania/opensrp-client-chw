@@ -166,12 +166,15 @@ public class MotherMentorFollowUpFormTest {
             JSONObject field = fields.getJSONObject(i);
             assertTrue("Missing renderer metadata for field " + field.optString("key"),
                     field.has("openmrs_entity_parent"));
+            assertFalse(field.getString("openmrs_entity").isEmpty());
+            assertEquals(field.getString("key"), field.getString("openmrs_entity_id"));
             JSONArray options = field.optJSONArray("options");
             if (options == null) continue;
             for (int j = 0; j < options.length(); j++) {
                 JSONObject option = options.getJSONObject(j);
-                assertTrue("Missing renderer metadata for option " + option.optString("key"),
-                        option.has("openmrs_entity_parent"));
+                // Native radio buttons take their parent from the field and their choice key from the option.
+                assertEquals(option.getString("key"), option.getString("openmrs_entity_id"));
+                assertFalse(option.getString("text").isEmpty());
             }
         }
     }

@@ -148,26 +148,28 @@ public class MotherMentorIitStagedClosureTest {
     }
 
     @Test
-    public void englishThirdTravelUsesReasonOnlySavePrompt() throws Exception {
-        checkThirdTravel(false);
+    public void englishTravelForThreeMonthsPromptsBeforeSaving() throws Exception {
+        checkTravelForThreeMonths(false);
     }
 
     @Test
-    public void kiswahiliThirdTravelUsesReasonOnlySavePrompt() throws Exception {
-        checkThirdTravel(true);
+    public void kiswahiliTravelForThreeMonthsPromptsBeforeSaving() throws Exception {
+        checkTravelForThreeMonths(true);
     }
 
-    private void checkThirdTravel(boolean swahili) throws Exception {
-        addTravel("first", LocalDate.now().minusDays(2));
-        addTravel("second", LocalDate.now().minusDays(1));
+    private void checkTravelForThreeMonths(boolean swahili) throws Exception {
+        LocalDate firstVisit = new LocalDate(2026, 8, 12);
+        DateTimeUtils.setCurrentMillisFixed(firstVisit.plusMonths(3).toDateTimeAtStartOfDay().getMillis());
+        addTravel("first", firstVisit);
+        addTravel("second", firstVisit.plusMonths(1));
         VisitActivity visit = activity(swahili);
         BaseMotherMentorVisitAction action = stageStatus(visit, swahili, "travelled");
         String staged = action.getJsonPayload();
         assertEquals(2, MotherMentorIitRepository.getState(db, CLIENT, null).getTravelledCount());
 
         AlertDialog prompt = promptBeforeSubmitting(visit,
-                swahili ? "Rekodi hii itafungwa baada ya kuhifadhi. Sababu: Amesafiri"
-                        : "This record will close after saving. Reason: Travelled",
+                swahili ? "Rekodi hii itafungwa baada ya kuhifadhi. Sababu: Amesafiri kwa miezi 3."
+                        : "This record will close after saving. Reason: Travelled for 3 months.",
                 swahili ? "Hifadhi na funga" : "Save and close", swahili ? "Ghairi" : "Cancel");
         cancelAndConfirmOnce(visit, action, staged, prompt);
         try (Cursor visits = data.rawQuery("SELECT COUNT(*) FROM visits", null)) {
@@ -203,6 +205,10 @@ public class MotherMentorIitStagedClosureTest {
                 .build();
         FormUtils.getFieldFromForm(form, DBConstants.KEY.FOLLOW_UP_STATUS).put("value", "not_found");
         FormUtils.getFieldFromForm(form, DBConstants.KEY.IIT_NOT_FOUND_REASON).put("value", reason);
+        if ("deceased".equals(reason)) {
+            FormUtils.getFieldFromForm(form, DBConstants.KEY.MOTHERMENTOR_DEATH_DATE)
+                    .put("value", LocalDate.now().toString("dd-MM-yyyy"));
+        }
         visit.saveSection(action, form);
         assertEquals(BaseMotherMentorVisitAction.Status.COMPLETED, action.getActionStatus());
         return action;

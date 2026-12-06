@@ -35,11 +35,11 @@ public class MotherMentorMotherChildWizardTest {
             JSONObject entry = MotherMentorTestAssets.form(locale, "mothermentor_visit_type.json");
             MotherMentorMotherPregnancyUtils.restoreContext(entry, "not_pregnant", "01-08-2026");
             MotherMentorMotherPregnancyUtils.prepareEnrollmentDelivery(entry, true);
-            assertLaunch(entry, MotherMentorVisitWizardActivity.class);
+            JSONObject launched = launch(entry, MotherMentorVisitWizardActivity.class);
             JSONObject outcome = com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(
-                    entry, DBConstants.KEY.MAMA_PREGNANCY_OUTCOME);
+                    launched, DBConstants.KEY.MAMA_PREGNANCY_OUTCOME);
             JSONObject count = com.vijay.jsonwizard.utils.FormUtils.getFieldFromForm(
-                    entry, MotherMentorDeliveryChildren.COUNT);
+                    launched, MotherMentorDeliveryChildren.COUNT);
             assertEquals("delivered", outcome.getString("value"));
             assertTrue(outcome.getBoolean("read_only"));
             assertEquals("native_radio", count.getString("type"));
@@ -62,12 +62,16 @@ public class MotherMentorMotherChildWizardTest {
         assertTrue(FamilyWizardFormActivity.class.isAssignableFrom(MotherMentorVisitWizardActivity.class));
     }
 
-    private void assertLaunch(JSONObject form, Class<?> activity) {
+    private void assertLaunch(JSONObject form, Class<?> activity) throws Exception {
+        assertEquals(form.toString(), launch(form, activity).toString());
+    }
+
+    private JSONObject launch(JSONObject form, Class<?> activity) throws Exception {
         Intent intent = MotherMentorFormWizardUtils.getFormIntent(RuntimeEnvironment.getApplication(), form);
         assertEquals(activity.getName(), intent.getComponent().getClassName());
-        assertEquals(form.toString(), intent.getStringExtra(org.smartregister.family.util.Constants.JSON_FORM_EXTRA.JSON));
         Form config = (Form) intent.getSerializableExtra(JsonFormConstants.JSON_FORM_KEY.FORM);
         assertTrue(config.isWizard());
+        return new JSONObject(intent.getStringExtra(org.smartregister.family.util.Constants.JSON_FORM_EXTRA.JSON));
     }
 
     private JSONObject form(String encounter, boolean childAssessment) throws Exception {

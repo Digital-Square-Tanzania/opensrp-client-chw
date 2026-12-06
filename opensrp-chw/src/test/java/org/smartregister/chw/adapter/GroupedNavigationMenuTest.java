@@ -52,6 +52,7 @@ import java.util.Map;
 @Config(application = Application.class, sdk = 28)
 public class GroupedNavigationMenuTest {
 
+    private static final String MAMA_KINARA_ROLE = "PE_MAMA_KINARA";
     private static final String OTHER_MODULES_HEADER = "other-modules-header";
     private static final String FOLLOW_UP_HEADER = "follow-up-header";
     private static final List<String> FOLLOW_UP_ITEMS = Arrays.asList(
@@ -110,7 +111,7 @@ public class GroupedNavigationMenuTest {
                 ? FOLLOW_UP_ITEMS : Collections.emptyList(),
                 new NavigationMenuFlv().getFollowUpNavigationItems());
         for (String role : Arrays.asList("icchw", "iccm_provider", "cbhs_provider",
-                "mother_champion", "rmncah_provider", "AYP_OUT_OF_SCHOOL", "")) {
+                MAMA_KINARA_ROLE, "rmncah_provider", "AYP_OUT_OF_SCHOOL", "")) {
             List<NavigationOption> options = optionsForRole(role);
             List<String> originalOrder = menuTitles(options);
             NavigationAdapter adapter = adapterFor(options);
@@ -256,12 +257,12 @@ public class GroupedNavigationMenuTest {
 
     @Test
     public void restrictedRolesRetainOnlyTheirAvailableModules() {
-        assertFalse(menuTitles(optionsForRole("mother_champion"))
+        assertFalse(menuTitles(optionsForRole(MAMA_KINARA_ROLE))
                 .contains(CoreConstants.DrawerMenu.MOTHER_CHAMPION));
-        assertRestrictedRole("mother_champion", Arrays.asList(
+        assertRestrictedRole(MAMA_KINARA_ROLE, Arrays.asList(
                 CoreConstants.DrawerMenu.ALL_CLIENTS,
+                CoreConstants.DrawerMenu.ALL_FAMILIES,
                 CoreConstants.DrawerMenu.MOTHER_MENTOR,
-                CoreConstants.DrawerMenu.NCD,
                 CoreConstants.DrawerMenu.REFERRALS,
                 CoreConstants.DrawerMenu.UPDATES));
         assertRestrictedRole("cbhs_provider", Arrays.asList(
@@ -286,7 +287,7 @@ public class GroupedNavigationMenuTest {
 
     @Test
     public void enabledMotherMentorIsAvailableOnceInOtherModulesForEligibleRoles() {
-        for (String role : Arrays.asList("", "icchw", "mother_champion")) {
+        for (String role : Arrays.asList("", "icchw", MAMA_KINARA_ROLE)) {
             List<NavigationOption> options = optionsForRole(role);
             List<String> originalOrder = menuTitles(options);
             NavigationOption motherMentor =
@@ -314,7 +315,7 @@ public class GroupedNavigationMenuTest {
 
     @Test
     public void disabledMotherMentorDoesNotRemoveOtherRoleModulesOrExposeChampion() {
-        for (String role : Arrays.asList("", "icchw", "mother_champion")) {
+        for (String role : Arrays.asList("", "icchw", MAMA_KINARA_ROLE)) {
             Mockito.when(flavor.hasMotherMentor()).thenReturn(true);
             List<String> expected = menuTitles(optionsForRole(role));
             expected.remove(CoreConstants.DrawerMenu.MOTHER_MENTOR);
@@ -325,7 +326,12 @@ public class GroupedNavigationMenuTest {
             assertEquals(expected, menuTitles(options));
             assertFalse(menuTitles(options).contains(CoreConstants.DrawerMenu.MOTHER_MENTOR));
             assertFalse(menuTitles(options).contains(CoreConstants.DrawerMenu.MOTHER_CHAMPION));
-            if (BuildConfig.ENABLE_COLLAPSIBLE_NAVIGATION) {
+            if (BuildConfig.ENABLE_COLLAPSIBLE_NAVIGATION && MAMA_KINARA_ROLE.equals(role)) {
+                assertEquals(Arrays.asList(CoreConstants.DrawerMenu.ALL_CLIENTS,
+                        CoreConstants.DrawerMenu.ALL_FAMILIES, FOLLOW_UP_HEADER,
+                        CoreConstants.DrawerMenu.REFERRALS, CoreConstants.DrawerMenu.UPDATES),
+                        visibleTags(adapter));
+            } else if (BuildConfig.ENABLE_COLLAPSIBLE_NAVIGATION) {
                 toggleOtherModules(adapter);
                 assertExpandedContainsExactly(adapter, expected);
             } else {
@@ -335,9 +341,9 @@ public class GroupedNavigationMenuTest {
         }
         assertEquals(Arrays.asList(
                 CoreConstants.DrawerMenu.ALL_CLIENTS,
-                CoreConstants.DrawerMenu.NCD,
+                CoreConstants.DrawerMenu.ALL_FAMILIES,
                 CoreConstants.DrawerMenu.REFERRALS,
-                CoreConstants.DrawerMenu.UPDATES), menuTitles(optionsForRole("mother_champion")));
+                CoreConstants.DrawerMenu.UPDATES), menuTitles(optionsForRole(MAMA_KINARA_ROLE)));
     }
 
     @Test
@@ -460,12 +466,12 @@ public class GroupedNavigationMenuTest {
         NavigationAdapter adapter = adapterFor(options);
         toggleOtherModules(adapter);
 
-        List<NavigationOption> refreshedOptions = optionsForRole("mother_champion");
+        List<NavigationOption> refreshedOptions = optionsForRole(MAMA_KINARA_ROLE);
         assertSame(options, refreshedOptions);
         adapter.notifyDataSetChanged();
 
         assertExpandedContainsExactly(adapter, menuTitles(refreshedOptions));
-        assertFalse(visibleTags(adapter).contains(CoreConstants.DrawerMenu.ALL_FAMILIES));
+        assertTrue(visibleTags(adapter).contains(CoreConstants.DrawerMenu.ALL_FAMILIES));
         assertFalse(visibleTags(adapter).contains(CoreConstants.DrawerMenu.HPS));
         assertFalse(visibleTags(adapter).contains(CoreConstants.DrawerMenu.ICCM));
     }
@@ -583,13 +589,16 @@ public class GroupedNavigationMenuTest {
         List<NavigationOption> options = optionsForRole(role);
         NavigationAdapter adapter = adapterFor(options);
         assertEquals(expectedModules, menuTitles(options));
-        List<String> collapsed = new ArrayList<>(Arrays.asList(
-                CoreConstants.DrawerMenu.ALL_CLIENTS, OTHER_MODULES_HEADER));
+        List<String> collapsed = new ArrayList<>();
+        collapsed.add(CoreConstants.DrawerMenu.ALL_CLIENTS);
+        if (expectedModules.contains(CoreConstants.DrawerMenu.ALL_FAMILIES)) {
+            collapsed.add(CoreConstants.DrawerMenu.ALL_FAMILIES);
+        }
+        collapsed.add(OTHER_MODULES_HEADER);
         collapsed.addAll(followUpRows(expectedModules));
         assertEquals(collapsed, visibleTags(adapter));
         toggleOtherModules(adapter);
         assertExpandedContainsExactly(adapter, expectedModules);
-        assertFalse(visibleTags(adapter).contains(CoreConstants.DrawerMenu.ALL_FAMILIES));
         assertFalse(visibleTags(adapter).contains(CoreConstants.DrawerMenu.HPS));
     }
 

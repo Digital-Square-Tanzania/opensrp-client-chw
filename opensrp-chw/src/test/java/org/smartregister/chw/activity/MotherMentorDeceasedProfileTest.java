@@ -257,7 +257,8 @@ public class MotherMentorDeceasedProfileTest extends BaseUnitTest {
     private void assertStatus(String expected) {
         Context context = RuntimeEnvironment.getApplication();
         String originalLanguage = LangUtils.getLanguage(context);
-        try {
+        try (MockedStatic<MotherMentorDao> dao = Mockito.mockStatic(MotherMentorDao.class)) {
+            dao.when(() -> MotherMentorDao.getClientDeathDate("deceased-test-client")).thenReturn(null);
             LangUtils.saveLanguage(context, "Amefariki".equals(expected) ? "sw" : "en");
             MotherMentorProfileActivity activity = profile(new Intent());
             FrameLayout layout = new FrameLayout(activity);

@@ -156,6 +156,7 @@ public class MotherMentorFormWizardLaunchTest {
             language(language);
             CapturingChildActivity activity =
                     Robolectric.buildActivity(CapturingChildActivity.class, new Intent()).get();
+            injectSelection(activity, mock(MotherMentorChildEidRepository.class));
             JSONObject form = asset(language, "all_clients_registration_form");
             HashMap<String, String> extras = new HashMap<>();
             extras.put("registration_context", "mother-mentor-child");

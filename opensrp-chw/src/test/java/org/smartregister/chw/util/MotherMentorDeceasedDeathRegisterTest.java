@@ -56,6 +56,7 @@ import org.smartregister.family.FamilyLibrary;
 import org.smartregister.repository.AllSharedPreferences;
 import org.smartregister.repository.Repository;
 import org.smartregister.sync.ClientProcessorForJava;
+import org.smartregister.sync.helper.ECSyncHelper;
 
 import timber.log.Timber;
 
@@ -212,6 +213,7 @@ public class MotherMentorDeceasedDeathRegisterTest {
                 .when(appProcessor).processEvent(any(Event.class), any(Client.class), eq(classification));
         CoreChwApplication application = mock(CoreChwApplication.class);
         when(application.getRepository()).thenReturn(repository);
+        when(application.getEcSyncHelper()).thenReturn(mock(ECSyncHelper.class));
         ScheduleRepository schedules = new ScheduleRepository() {
             @Override
             public net.zetetic.database.sqlcipher.SQLiteDatabase getWritableDatabase() {
@@ -257,7 +259,7 @@ public class MotherMentorDeceasedDeathRegisterTest {
                 assertEquals(form.getString("entity_id"), event.getBaseEntityId());
                 // Replay through the real classification and upsert to check for duplicate entries.
                 for (int replay = 0; replay < 2; replay++) {
-                    if (call.getArguments().length == 4) {
+                    if (call.getArguments().length == 7) {
                         appProcessor.processEvents(classification, null, null,
                                 new EventClient(event, new Client(event.getBaseEntityId())), event, event.getEventType());
                         continue;
@@ -277,7 +279,8 @@ public class MotherMentorDeceasedDeathRegisterTest {
             };
             utilities.when(() -> Utils.removeUser(isNull(), any(JSONObject.class), eq("test-provider")))
                     .thenAnswer(projectRemoval);
-            utilities.when(() -> Utils.removeUser(isNull(), any(JSONObject.class), eq("test-provider"), anyString()))
+            utilities.when(() -> Utils.removeUser(isNull(), any(JSONObject.class), eq("test-provider"),
+                            anyString(), isNull(), any(Date.class), anyLong()))
                     .thenAnswer(projectRemoval);
 
             for (int role = 0; role < MOTHER_MENTOR_TABLES.length; role++) {
@@ -306,7 +309,7 @@ public class MotherMentorDeceasedDeathRegisterTest {
                     Event prior = MotherMentorDeathPropagationTest.partnerVisit(clientId, "living-mother",
                             "other", "2026-10-27");
                     Event visit = MotherMentorDeathPropagationTest.partnerVisit(clientId, "living-mother",
-                            "deceased", "2026-10-28", partnerPhase);
+                            "deceased", "2026-10-28", partnerPhase, "2026-10-28");
                     for (Event saved : new Event[] {prior, visit}) {
                         data.execSQL("INSERT INTO visits VALUES (?, ?, ?)", new Object[] {
                                 saved.getBaseEntityId(), saved.getEventType(),
@@ -381,7 +384,7 @@ public class MotherMentorDeceasedDeathRegisterTest {
                     eq("test-provider")), times(MOTHER_MENTOR_TABLES.length - (projectPartnerVisit ? 1 : 0)));
             if (projectPartnerVisit) {
                 utilities.verify(() -> Utils.removeUser(isNull(), any(JSONObject.class),
-                        eq("test-provider"), anyString()));
+                        eq("test-provider"), anyString(), isNull(), any(Date.class), anyLong()));
             }
         }
     }

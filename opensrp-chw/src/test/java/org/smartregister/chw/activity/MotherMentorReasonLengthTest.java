@@ -88,9 +88,11 @@ public class MotherMentorReasonLengthTest extends BaseUnitTest {
                             JSONObject limit = launchedField.getJSONObject("v_max_length");
                             assertEquals(100, limit.getInt("value"));
                             assertTrue(limit.getBoolean("is_fixed_size"));
-                            assertEquals("sw".equals(language) ? "Upeo ni herufi 100" : "Maximum 100 characters",
-                                    limit.getString("err"));
-                            launchedField.remove("v_max_length");
+                            if (!sourceField.has("v_max_length")) {
+                                assertEquals("sw".equals(language) ? "Upeo ni herufi 100" : "Maximum 100 characters",
+                                        limit.getString("err"));
+                                launchedField.remove("v_max_length");
+                            }
                         }
                         assertEquals(name + " " + key, sourceField.toString(), launchedField.toString());
                     }

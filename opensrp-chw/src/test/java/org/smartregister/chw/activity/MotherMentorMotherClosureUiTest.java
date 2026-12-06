@@ -186,8 +186,8 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
     @Test
     public void delayedToastCannotReenableAClosedMotherOrFollowUpSubmitButton() {
         for (boolean followUp : new boolean[] {false, true}) {
-            ClosedToastVisitActivity activity = Robolectric.buildActivity(ClosedToastVisitActivity.class, new Intent()).get();
-            activity.followUp = followUp;
+            Intent intent = new Intent().putExtra(MotherMentorVisitActivity.EXTRA_FOLLOW_UP_VISIT, followUp);
+            ClosedToastVisitActivity activity = Robolectric.buildActivity(ClosedToastVisitActivity.class, intent).get();
             TextView submit = new TextView(activity);
             submit.setEnabled(false);
             ReflectionHelpers.setField(activity, "tvSubmit", submit);
@@ -501,9 +501,8 @@ public class MotherMentorMotherClosureUiTest extends BaseUnitTest {
     }
 
     public static class ClosedToastVisitActivity extends MotherMentorVisitActivity {
-        boolean followUp;
-        @Override protected boolean isMotherCardClosed() { return !followUp; }
-        @Override protected boolean isFollowUpCardClosed() { return followUp; }
+        @Override protected boolean isMotherCardClosed() { return !isFollowUpVisit(); }
+        @Override protected boolean isFollowUpCardClosed() { return isFollowUpVisit(); }
     }
 
     public static class ConfirmationProfileActivity extends MotherMentorProfileActivity {
