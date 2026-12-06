@@ -17,8 +17,8 @@ configurations {
 }
 
 dependencies {
-    // The convention plugin is loaded from buildSrc before the app's buildscript classloader.
-    implementation 'com.android.tools.build:gradle-api:8.13.2'
+    // Load AGP and its API together for both the convention plugin and the app.
+    implementation 'com.android.tools.build:gradle:8.13.2'
     implementation 'org.ow2.asm:asm:9.7.1'
     testImplementation 'junit:junit:4.13.2'
     legacyAlarmFixtures('com.evernote:android-job:1.4.3@aar') { transitive = false }
