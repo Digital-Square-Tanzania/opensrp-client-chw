@@ -273,11 +273,11 @@ public class PncHomeVisitInteractorFlv extends DefaultPncHomeVisitInteractorFlv 
             @Override
             public BaseAncHomeVisitAction.Status evaluateStatusOnPayload() {
                 try {
-                    String isLatrinePresent = org.smartregister.chw.util.JsonFormUtils.getFieldValue(payload, "is_latrine_present").toLowerCase();
+                    String isLatrinePresent = org.smartregister.chw.util.JsonFormUtils.getFieldValue(payload, "is_latrine_present");
                     String latrineTypes = org.smartregister.chw.util.JsonFormUtils.getFieldValue(payload, "latrine_type");
                     int countLatrineTypes = latrineTypes != null ? new JSONArray(latrineTypes).length() : 0;
 
-                    return isLatrinePresent.equals("yes") && countLatrineTypes > 0 || isLatrinePresent.equals("no")
+                    return "yes".equalsIgnoreCase(isLatrinePresent) && countLatrineTypes > 0 || "no".equalsIgnoreCase(isLatrinePresent)
                             ? BaseAncHomeVisitAction.Status.COMPLETED
                             : BaseAncHomeVisitAction.Status.PENDING;
                 } catch (JSONException e) {
