@@ -1,6 +1,7 @@
 package org.smartregister.chw.fragment;
 
 import android.database.Cursor;
+import android.database.DatabaseUtils;
 
 import org.apache.commons.lang3.StringUtils;
 import org.smartregister.chw.activity.PncHomeVisitActivity;
@@ -13,8 +14,6 @@ import org.smartregister.chw.core.utils.QueryGenerator;
 import org.smartregister.chw.model.ChwPncRegisterFragmentModel;
 import org.smartregister.chw.presenter.PncRegisterFragmentPresenter;
 import org.smartregister.commonregistry.CommonPersonObjectClient;
-
-import java.text.MessageFormat;
 
 import timber.log.Timber;
 
@@ -78,10 +77,12 @@ public class PncRegisterFragment extends CorePncRegisterFragment {
     }
 
     private String getSearchFilter(String search) {
-        return MessageFormat.format(" {0}.{1} like ''%{2}%'' ", CoreConstants.TABLE_NAME.FAMILY_MEMBER, DBConstants.KEY.FIRST_NAME, search) +
-                MessageFormat.format(" or {0}.{1} like ''%{2}%'' ", CoreConstants.TABLE_NAME.FAMILY_MEMBER, DBConstants.KEY.LAST_NAME, search) +
-                MessageFormat.format(" or {0}.{1} like ''%{2}%'' ", CoreConstants.TABLE_NAME.FAMILY_MEMBER, DBConstants.KEY.MIDDLE_NAME, search) +
-                MessageFormat.format(" or {0}.{1} like ''%{2}%'' ", CoreConstants.TABLE_NAME.FAMILY_MEMBER, DBConstants.KEY.UNIQUE_ID, search);
+        String pattern = DatabaseUtils.sqlEscapeString("%" + search + "%");
+        String columnPrefix = CoreConstants.TABLE_NAME.FAMILY_MEMBER + ".";
+        return columnPrefix + DBConstants.KEY.FIRST_NAME + " like " + pattern
+                + " or " + columnPrefix + DBConstants.KEY.LAST_NAME + " like " + pattern
+                + " or " + columnPrefix + DBConstants.KEY.MIDDLE_NAME + " like " + pattern
+                + " or " + columnPrefix + DBConstants.KEY.UNIQUE_ID + " like " + pattern;
     }
 
     private String getCountMainCondition() {
