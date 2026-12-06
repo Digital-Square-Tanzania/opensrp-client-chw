@@ -1,18 +1,48 @@
 package org.smartregister.chw.util;
 
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class Android16WindowInsetsTest {
+    @Test
+    public void navigationBackgroundFollowsTheVisibleEdgeAndCollapsesWhenHidden() {
+        View bar = mock(View.class);
+        FrameLayout.LayoutParams layout = new FrameLayout.LayoutParams(0, 0);
+        when(bar.getLayoutParams()).thenReturn(layout);
+
+        Android16WindowInsets.updateNavigationBar(bar, Insets.of(0, 0, 0, 63));
+        assertEquals(Gravity.BOTTOM, layout.gravity);
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, layout.width);
+        assertEquals(63, layout.height);
+
+        Android16WindowInsets.updateNavigationBar(bar, Insets.of(126, 0, 0, 0));
+        assertEquals(Gravity.LEFT, layout.gravity);
+        assertEquals(126, layout.width);
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, layout.height);
+
+        Android16WindowInsets.updateNavigationBar(bar, Insets.of(0, 0, 126, 0));
+        assertEquals(Gravity.RIGHT, layout.gravity);
+        assertEquals(126, layout.width);
+
+        Android16WindowInsets.updateNavigationBar(bar, Insets.NONE);
+        assertEquals(Gravity.BOTTOM, layout.gravity);
+        assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, layout.width);
+        assertEquals(0, layout.height);
+    }
+
     @Test
     public void repeatedInsetsPreserveOriginalPaddingWithoutAccumulating() {
         View view = mock(View.class);
