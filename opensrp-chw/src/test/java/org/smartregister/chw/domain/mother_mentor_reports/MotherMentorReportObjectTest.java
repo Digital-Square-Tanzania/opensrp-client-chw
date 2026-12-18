@@ -43,7 +43,7 @@ public class MotherMentorReportObjectTest {
         database.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, is_closed INTEGER, art_status TEXT, art_start_date TEXT)");
         database.execSQL("CREATE TABLE ec_mothermentor_secondary_enrollment (base_entity_id TEXT)");
         database.execSQL("CREATE TABLE ec_mothermentor_household_enrolment (base_entity_id TEXT, consent TEXT)");
-        database.execSQL("CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, processed INTEGER, visit_date INTEGER, visit_json TEXT, form_submission_id TEXT)");
+        database.execSQL("CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, processed INTEGER, visit_date INTEGER, visit_json TEXT, form_submission_id TEXT, updated_at INTEGER)");
         database.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT, processed INTEGER)");
         database.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, eventDate TEXT)");
         database.execSQL("CREATE TABLE ec_mothermentor_enroll_child_eid (base_entity_id TEXT)");
@@ -63,7 +63,7 @@ public class MotherMentorReportObjectTest {
     }
 
     @Test
-    public void countsOlderLiveBornSiblingsOnceDespiteRepeatedVisits() throws Exception {
+    public void olderBirthsDoNotRecurInTheFollowUpMonth() throws Exception {
         primary("mother", "Female", "1997-03-01");
         deliveryVisit("delivery", "mother", "2026-03-21", "19-03-2026", 1);
         deliveryVisit("duplicate", "mother", "2026-03-22", "19-03-2026", 1);
@@ -79,9 +79,9 @@ public class MotherMentorReportObjectTest {
         motherVisit("follow-up", "mother", "2026-04-30", "repeat", "");
 
         JSONObject counts = report.getIndicatorData();
-        assertEquals(2, counts.getInt("mm-7"));
-        assertEquals(1, counts.getInt("mm-7-boys-male-under-1m"));
-        assertEquals(1, counts.getInt("mm-7-girls-female-under-1m"));
+        assertEquals(0, counts.getInt("mm-7"));
+        assertEquals(0, counts.getInt("mm-7-boys-male-under-1m"));
+        assertEquals(0, counts.getInt("mm-7-girls-female-under-1m"));
         assertEquals(0, counts.getInt("mm-7-unknown-sex"));
     }
 
@@ -103,18 +103,20 @@ public class MotherMentorReportObjectTest {
         child("current-delivery", 1, "alive", "female");
 
         JSONObject counts = report.getIndicatorData();
-        assertEquals(3, counts.getInt("mm-7"));
+        assertEquals(2, counts.getInt("mm-7"));
         assertEquals(1, counts.getInt("mm-7-boys-male-under-1m"));
-        assertEquals(2, counts.getInt("mm-7-girls-female-under-1m"));
+        assertEquals(1, counts.getInt("mm-7-girls-female-under-1m"));
     }
 
     @Test
-    public void lateRecordedLegacyLiveBirthWithUnknownSexCountsInTheVisitMonth() throws Exception {
+    public void lateRecordedLegacyLiveBirthWithUnknownSexCountsInTheBirthMonth() throws Exception {
         primary("mother", "Female", "1997-03-01");
         deliveryVisit("late-delivery", "mother", "2026-04-10", "19-03-2026", 1);
         detail("late-delivery", DBConstants.KEY.MAMA_CHILD_STATUS, "alive");
 
-        JSONObject counts = report.getIndicatorData();
+        assertEquals(0, report.getIndicatorData().getInt("mm-7"));
+        JSONObject counts = new MotherMentorReportObject(
+                new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).parse("2026-03-01")).getIndicatorData();
         assertEquals(1, counts.getInt("mm-7"));
         assertEquals(0, counts.getInt("mm-7-male-total"));
         assertEquals(0, counts.getInt("mm-7-female-total"));
@@ -155,7 +157,7 @@ public class MotherMentorReportObjectTest {
     }
 
     @Test
-    public void ignoresMothersWithoutAFinalizedMamaVisitInThePeriod() throws Exception {
+    public void nonDeliveryVisitsDoNotBringPreviousBirthsIntoTheMonth() throws Exception {
         for (String mother : new String[]{"earlier-visit", "draft-only", "voided-only", "tracing-only"}) {
             primary(mother, "Female", "1997-03-01");
             String delivery = mother + "-delivery";
@@ -245,7 +247,7 @@ public class MotherMentorReportObjectTest {
     }
 
     @Test
-    public void distinctPrimaryClientsPreserveHistoryAndDoNotCountExistingGroupMembership() throws Exception {
+    public void firstPsgLinkageNeedsNoEnrollmentProjectionAndExcludesExistingMembership() throws Exception {
         primary("closed-primary", "Female", "2000-01-01");
         database.execSQL("UPDATE ec_mothermentor_enrollment SET is_closed = 1 WHERE base_entity_id = 'closed-primary'");
         primary("existing-member", "Male", "1990-01-01");
@@ -266,9 +268,9 @@ public class MotherMentorReportObjectTest {
         }
 
         JSONObject counts = report.getIndicatorData();
-        assertEquals(1, counts.getInt("mm-3"));
+        assertEquals(2, counts.getInt("mm-3"));
         assertEquals(1, counts.getInt("mm-4"));
-        assertEquals(1, counts.getInt("mm-3-female-25-59"));
+        assertEquals(2, counts.getInt("mm-3-female-25-59"));
     }
 
     @Test
@@ -364,13 +366,19 @@ public class MotherMentorReportObjectTest {
     }
 
     @Test
-    public void historicalMissingAggregateCountsAreNotReportedAsZero() throws Exception {
+    public void blankCommunityCountersAreZeroWhileHouseholdMissingCountsRemainUnknown() throws Exception {
         community("old", "15-04-2026", "[pmtct]", "2", "3", null, null);
         household("family", "ndiyo"); visit("home", "family", "2026-04-15", 1);
         detail("home", "purpose_of_visit", "routine");
         JSONObject counts = report.getIndicatorData();
-        assertEquals("—", counts.getString("mm-19"));
-        assertEquals(1, counts.getInt("mm-19-missing-records"));
+        assertEquals(0, counts.getInt("mm-19"));
+        assertEquals(0, counts.getInt("mm-19-missing-records"));
+        community("second", "2026-04-20", "hiv", "0", "1", " ", "5");
+        assertEquals(5, report.getIndicatorData().getInt("mm-19"));
+        community("invalid", "2026-04-21", "hiv", "0", "1", "abc", "1");
+        JSONObject invalid = report.getIndicatorData();
+        assertEquals(1, invalid.getInt("mm-19-missing-records"));
+        assertEquals(6, invalid.getInt("mm-19"));
         assertEquals("—", counts.getString("mm-15"));
         assertEquals(1, counts.getInt("mm-15-missing-records"));
     }
@@ -583,7 +591,7 @@ public class MotherMentorReportObjectTest {
         member("partner", "Male", "1990-01-01");
         partnerAttendance("historical-test", "partner", "2026-04-17", "episode", "link");
         detail("historical-test", DBConstants.KEY.PARTNER_HIV_RESULT, "positive");
-        partnerReferral("refused", "partner", "2026-04-18", "tracing", "yes");
+        partnerReferral("refused", "partner", "2026-04-18", "tracing", "no");
         setDetail("refused", "partner_facility_agreement", "refused");
         partnerReferral("draft", "partner", "2026-04-19", "referral", "yes");
         database.execSQL("UPDATE visits SET processed = 0 WHERE visit_id = 'draft'");
@@ -594,6 +602,7 @@ public class MotherMentorReportObjectTest {
         assertEquals(0, counts.getInt("mm-12"));
         assertEquals(1, counts.getInt("mm-12-missing-records"));
 
+        partnerReferral("agreed", "partner", "2026-04-22", "tracing", "no");
         partnerReferral("confirmed", "partner", "2026-04-23", "referral", "yes");
         setDetail("confirmed", "partner_mother_pregnant", "no");
         counts = report.getIndicatorData();
@@ -614,7 +623,8 @@ public class MotherMentorReportObjectTest {
     }
 
     private void partnerReferral(String id, String partner, String date, String phase, String answer) {
-        currentVisit(id, partner, date, MotherMentorFollowUpType.PARTNER, "found");
+        currentVisit(id, partner, date, MotherMentorFollowUpType.PARTNER, "tracing".equals(phase) ? "found" : "");
+        setDetail(id, DBConstants.KEY.PARTNER_LINKAGE_ID, "link");
         setDetail(id, "partner_follow_up_schema", "3");
         setDetail(id, "partner_follow_up_phase", phase);
         setDetail(id, "partner_facility_agreement", "agreed");
@@ -881,6 +891,119 @@ public class MotherMentorReportObjectTest {
         assertEquals(6, counts.getInt("mm-15-female-total"));
     }
 
+    @Test
+    public void newServicesAreFirstPerEnrollmentButPsgIsFirstPerClient() throws Exception {
+        primary("mother", "Female", "");
+        for (String id : new String[]{"prior", "duplicate"}) {
+            motherVisit(id, "mother", id.equals("prior") ? "2026-03-15" : "2026-04-03", "new", "");
+            detail(id, DBConstants.KEY.MAMA_ENROLLMENT_ID, "first");
+            detail(id, DBConstants.KEY.HAS_BEEN_LINKED_TO_PSYCHOSOCIAL_SUPPORT_GROUP, "yes");
+        }
+        JSONObject counts = report.getIndicatorData();
+        assertEquals(0, counts.getInt("mm-1"));
+        assertEquals(0, counts.getInt("mm-3"));
+
+        event("mother", "Mother Mentor Enrollment", "2026-04-04");
+        motherVisit("new", "mother", "2026-04-05", "new", "");
+        detail("new", DBConstants.KEY.MAMA_ENROLLMENT_ID, "second");
+        counts = report.getIndicatorData();
+        assertEquals(1, counts.getInt("mm-1"));
+        assertEquals(1, counts.getInt("mm-1-unclassified"));
+    }
+
+    @Test
+    public void latestVoidedRevisionCancelsBothFirstServiceAndLinkage() throws Exception {
+        primary("mother", "Female", "1992-04-01");
+        for (int version = 1; version <= 2; version++) {
+            String id = "rev" + version;
+            motherVisit(id, "mother", "2026-04-05", "new", "");
+            detail(id, DBConstants.KEY.HAS_BEEN_LINKED_TO_PSYCHOSOCIAL_SUPPORT_GROUP, "yes");
+            database.execSQL("UPDATE visits SET form_submission_id = 'same', updated_at = ?, visit_json = ? WHERE visit_id = ?",
+                    new Object[]{version, "{\"version\":" + version + ", \"voided\": " + (version == 2) + "}", id});
+        }
+        JSONObject counts = report.getIndicatorData();
+        assertEquals(0, counts.getInt("mm-1"));
+        assertEquals(0, counts.getInt("mm-3"));
+    }
+
+    @Test
+    public void enrollmentHistorySurvivesProjectionRemovalButDeletedServicesAndFutureOutreachDoNotCount()
+            throws Exception {
+        event("mother", "Mother Mentor Enrollment", "2026-03-01");
+        motherVisit("first", "mother", "2026-04-20", "new", "");
+        assertEquals(1, report.getIndicatorData().getInt("mm-1"));
+        database.execSQL("UPDATE visits SET visit_json = ?",
+                new Object[]{"{\"dateDeleted\":\"2026-04-23T12:00:00Z\"}"});
+        assertEquals(0, report.getIndicatorData().getInt("mm-1"));
+
+        community("future", "2099-04-15", "hiv", "2", "3", "1", "2");
+        MotherMentorReportObject future = new MotherMentorReportObject(
+                new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).parse("2099-04-01"));
+        assertEquals(0, future.getIndicatorData().getInt("mm-19"));
+    }
+
+    @Test
+    public void latestSiblingStatusUpdatesTheOriginalBirthMonthOnly() throws Exception {
+        for (String id : new String[]{"birth", "later"}) {
+            motherVisit(id, "mother", "birth".equals(id) ? "2026-04-12" : "2026-05-01", "repeat", "");
+            detail(id, DBConstants.KEY.MAMA_TAREHE_KUJIFUNGUA, "2026-04-12");
+            detail(id, MotherMentorDeliveryChildren.SECTIONS, "true");
+            detail(id, MotherMentorDeliveryChildren.COUNT, "2");
+            child(id, 1, "birth".equals(id) ? "alive" : "deceased", "male");
+            child(id, 2, "alive", "birth".equals(id) ? "female" : "");
+        }
+        detail("later", DBConstants.KEY.MAMA_CARRIED_DELIVERY, "true");
+        JSONObject counts = report.getIndicatorData();
+        assertEquals(1, counts.getInt("mm-7"));
+        assertEquals(1, counts.getInt("mm-7-girls"));
+    }
+
+    @Test
+    public void childTestsRequireAttendanceAndCountFirstSampleEvenWithoutResult() throws Exception {
+        eid("child", "Female", "2024-10-01");
+        followUpTest("no", "child", "2026-04-01", "six_weeks", "2026-04-01", "yes", "");
+        setDetail("no", DBConstants.KEY.CHILD_EID_ARRIVED_AT_FACILITY, "no");
+        followUpTest("first", "child", "2026-03-30", "month_9", "2026-03-30", "yes", "");
+        followUpTest("repeat", "child", "2026-04-05", "miezi9", "2026-04-05", "yes", "");
+        finalChildTest("final", "child", "2026-04-21", "");
+        JSONObject counts = report.getIndicatorData();
+        assertEquals(0, counts.getInt("mm-8"));
+        assertEquals(0, counts.getInt("mm-9"));
+        assertEquals(1, counts.getInt("mm-10"));
+        assertEquals(1, counts.getInt("mm-10-missing-records"));
+        assertEquals(0, counts.getInt("mm-10-positive"));
+        assertEquals(0, counts.getInt("mm-10-negative"));
+    }
+
+    @Test
+    public void firstIitReturnIsIndependentOfTracingMonthAndLatestOutcome() throws Exception {
+        iitVisit("late", "mother", "2026-05-03", "found", "", "referred");
+        detail("late", DBConstants.KEY.RETURNED_TO_FACILITY, "yes");
+        detail("late", DBConstants.KEY.FACILITY_RETURN_DATE, "2026-04-30");
+        iitVisit("incomplete", "other", "2026-04-12", "found", "", "");
+        iitVisit("blank", "blank", "2026-04-01", " ", "", "");
+        JSONObject counts = report.getIndicatorData();
+        assertEquals(1, counts.getInt("mm-11"));
+        assertEquals(1, counts.getInt("mm-11-missing-records"));
+        assertEquals(1, counts.getInt("mm-11-returned"));
+        iitVisit("earlier", "mother", "2026-03-22", "found", "", "referred");
+        detail("earlier", DBConstants.KEY.RETURNED_TO_FACILITY, "yes");
+        detail("earlier", DBConstants.KEY.FACILITY_RETURN_DATE, "2026-03-20");
+        assertEquals(0, report.getIndicatorData().getInt("mm-11-returned"));
+    }
+
+    @Test
+    public void referralOnlyStepRequiresAnEarlierAgreedTraceOnTheSameLink() throws Exception {
+        partnerReferral("trace", "partner", "2026-03-21", "tracing", "no");
+        partnerReferral("step", "partner", "2026-04-01", "referral", "yes");
+        setDetail("step", DBConstants.KEY.PARTNER_LINKAGE_ID, "other");
+        assertEquals(0, report.getIndicatorData().getInt("mm-12"));
+        setDetail("step", DBConstants.KEY.PARTNER_LINKAGE_ID, "link");
+        assertEquals(1, report.getIndicatorData().getInt("mm-12"));
+        database.execSQL("UPDATE visits SET visit_json = '{\"voided\":true}' WHERE visit_id = 'trace'");
+        assertEquals(0, report.getIndicatorData().getInt("mm-12"));
+    }
+
     private void motherVisit(String id, String client, String date, String attendance, String referrals) {
         visit(id, client, date, 1);
         detail(id, DBConstants.KEY.ATTENDANCE_TYPE, attendance);
@@ -890,6 +1013,7 @@ public class MotherMentorReportObjectTest {
     private void followUpTest(String id, String child, String visitDate, String stage, String testDate,
             String tested, String result) {
         currentVisit(id, child, visitDate, MotherMentorFollowUpType.CHILD_EID, "found");
+        detail(id, DBConstants.KEY.CHILD_EID_ARRIVED_AT_FACILITY, "yes");
         detail(id, DBConstants.KEY.CHILD_EID_TEST_TYPE, stage);
         detail(id, DBConstants.KEY.MTOTO_RETURN_FLOW, "1");
         detail(id, DBConstants.KEY.MAMA_HEI_TEST_DONE, tested);
