@@ -14,12 +14,17 @@ import android.webkit.WebView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import net.zetetic.database.sqlcipher.SQLiteDatabase;
+
 import org.json.JSONObject;
 import org.json.JSONTokener;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.smartregister.chw.R;
 import org.smartregister.chw.util.Constants;
+import org.smartregister.chw.util.ReportUtils;
+import org.smartregister.dao.AbstractDao;
+import org.smartregister.repository.Repository;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -28,9 +33,114 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Rendering fixture only: does not sign in, call a server, or insert client records. */
+/** Offline UI checks. Synthetic records live only in a temporary in-memory database. */
 @RunWith(AndroidJUnit4.class)
 public class MotherMentorReportRenderingInstrumentedTest {
+    @Test
+    public void displaysFirstServicesSamplesAndReturnsInTheirOwnMonths() throws Exception {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        Context context = instrumentation.getTargetContext();
+        String period = ReportUtils.getReportPeriod();
+        try (SQLiteDatabase db = SQLiteDatabase.create(null)) {
+            createHistory(db);
+            Repository previous = ReportDatabase.use(new Repository(context, null) {
+                @Override public SQLiteDatabase getReadableDatabase() { return db; }
+                @Override public SQLiteDatabase getWritableDatabase() { return db; }
+            });
+            try {
+                // Totals for 1, 3, 7, 8, 9, 10, 11, 11a, 12 and 19 in workbook order.
+                assertReportMonth(instrumentation, "04-2026", "1,1,1,1,1,1,0,1,0,5");
+                assertReportMonth(instrumentation, "05-2026", "0,0,0,0,0,0,1,0,1,0");
+            } finally {
+                ReportDatabase.use(previous);
+                ReportUtils.setReportPeriod(period);
+            }
+        }
+    }
+
+    private static class ReportDatabase extends AbstractDao {
+        static Repository use(Repository repository) {
+            Repository previous = getRepository();
+            setRepository(repository);
+            return previous;
+        }
+    }
+
+    private void assertReportMonth(Instrumentation instrumentation, String month, String expected) throws Exception {
+        Intent intent = new Intent(instrumentation.getTargetContext(), MotherMentorReportsViewActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(ChwReportsViewActivity.ARG_REPORT_PATH, Constants.ReportConstants.ReportPaths.MOTHER_MENTOR_REPORT_PATH)
+                .putExtra(ChwReportsViewActivity.ARG_REPORT_DATE, month)
+                .putExtra(ChwReportsViewActivity.ARG_REPORT_TITLE, R.string.mother_mentor_reports)
+                .putExtra(ChwReportsViewActivity.ARG_REPORT_TYPE, Constants.ReportConstants.ReportTypes.MOTHER_MENTOR_REPORT);
+        MotherMentorReportsViewActivity activity = (MotherMentorReportsViewActivity) instrumentation.startActivitySync(intent);
+        try {
+            WebView view = activity.findViewById(R.id.webview);
+            long deadline = SystemClock.uptimeMillis() + 15000;
+            String visible;
+            do {
+                SystemClock.sleep(150);
+                visible = evaluate(instrumentation, view,
+                        "document.getElementById('report_error')?.hidden && "
+                                + "document.getElementById('report_period')?.textContent + '|' + "
+                                + "[1,3,7,8,9,10,11,'11-returned',12,19].map(k=>"
+                                + "document.getElementById('mm-'+k)?.textContent).join(',')");
+            } while (!visible.contains(month + "|") && SystemClock.uptimeMillis() < deadline);
+            assertEquals(JSONObject.quote(month + "|" + expected), visible);
+            assertEquals(String.valueOf("05-2026".equals(month)), evaluate(instrumentation, view,
+                    "!!document.getElementById('mm-19').closest('tr').querySelector('small')"));
+            String delay = InstrumentationRegistry.getArguments().getString("captureWindowMs", "0");
+            SystemClock.sleep(Math.min(30000, Long.parseLong(delay)));
+        } finally {
+            instrumentation.runOnMainSync(activity::finish);
+        }
+    }
+
+    private void createHistory(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE ec_family_member (base_entity_id TEXT, gender TEXT, dob TEXT)");
+        db.execSQL("CREATE TABLE ec_mothermentor_enrollment (base_entity_id TEXT, is_closed INTEGER, art_status TEXT, art_start_date TEXT)");
+        db.execSQL("CREATE TABLE ec_mothermentor_household_enrolment (base_entity_id TEXT, consent TEXT)");
+        db.execSQL("CREATE TABLE visits (visit_id TEXT, base_entity_id TEXT, visit_type TEXT, processed INTEGER, visit_date INTEGER, visit_json TEXT, form_submission_id TEXT, updated_at INTEGER)");
+        db.execSQL("CREATE TABLE visit_details (visit_id TEXT, visit_key TEXT, details TEXT, processed INTEGER)");
+        db.execSQL("CREATE TABLE event (baseEntityId TEXT, eventType TEXT, eventDate TEXT)");
+        db.execSQL("CREATE TABLE ec_mothermentor_mobilization (base_entity_id TEXT PRIMARY KEY, sh_tarehe TEXT, sh_mada TEXT, elim_m TEXT, elim_f TEXT, referred_male TEXT, referred_female TEXT, facility_referral_services TEXT)");
+        db.execSQL("INSERT INTO event VALUES ('mother','Mother Mentor Enrollment','2026-03-01')");
+        db.execSQL("INSERT INTO ec_mothermentor_enrollment (base_entity_id) VALUES ('mother')");
+        String april = "2026-04-30";
+        String may = "2026-05-03";
+        for (String day : new String[]{april, may}) {
+            visit(db, "mother", "MotherMentor Services", day,
+                    "attendance_type", "new", "mama_enrollment_id", "one",
+                    "has_been_linked_to_psychosocial_support_group", "yes",
+                    "mama_tarehe_kujifungua", april, "mama_child_status", "alive",
+                    "mama_carried_delivery", String.valueOf(day.equals(may)));
+            for (String stage : new String[]{"six_weeks", "nine_months", "eighteen_months"}) {
+                visit(db, stage, "MotherMentor Child EID Follow-up Visit", day,
+                        "follow_up_status", "found", "child_eid_arrived_at_facility", "yes",
+                        "child_eid_test_type", stage, "mama_hei_test_done", "yes", "mama_hei_test_date", day);
+            }
+        }
+        visit(db, "traced", "MotherMentor Follow-up Visit", may, "follow_up_status", "found",
+                "returned_to_facility", "yes", "facility_return_date", april);
+        visit(db, "partner", "MotherMentor Partner Follow-up Visit", april, "follow_up_status", "found",
+                "partner_linkage_id", "link", "partner_facility_agreement", "agreed");
+        visit(db, "partner", "MotherMentor Partner Follow-up Visit", may, "partner_linkage_id", "link",
+                "partner_follow_up_phase", "referral", "partner_testing_referral_given", "yes");
+        db.execSQL("INSERT INTO ec_mothermentor_mobilization (base_entity_id,sh_tarehe,referred_female)"
+                + " VALUES ('outreach','2026-04-02','5'), ('malformed','2026-05-02','invalid')");
+    }
+
+    private void visit(SQLiteDatabase db, String client, String type, String day, String... details) {
+        String id = client + day;
+        db.execSQL("INSERT INTO visits (visit_id,base_entity_id,visit_type,processed) VALUES (?,?,?,1)",
+                new Object[]{id, client, type});
+        String insert = "INSERT INTO visit_details VALUES (?,?,?,0)";
+        db.execSQL(insert, new Object[]{id, "mothermentor_visit_date", day});
+        for (int i = 0; i < details.length; i += 2) {
+            db.execSQL(insert, new Object[]{id, details[i], details[i + 1]});
+        }
+    }
+
     @Test
     public void rendersWorkbookInsideReportActivityWithoutInventingUnavailableCounts() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();

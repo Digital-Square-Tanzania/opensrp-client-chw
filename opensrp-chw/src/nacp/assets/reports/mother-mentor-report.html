@@ -98,13 +98,13 @@
     const adultColumns = columns1.filter(column => !column.endsWith("-10-14"));
     const partnerReferralColumns = columns3.filter(column => !column.endsWith("-10-14"));
     const reportRows = [
-        [1, "mm-1", "Idadi ya wateja wapya waliounganishwa kwenye huduma za Mama Kinara", columns1, false],
+        [1, "mm-1", "Idadi ya wateja wapya waliopata huduma ya kwanza ya Mama Kinara mwezi huu", columns1, false],
         [2, "mm-2", "Idadi ya wateja wa marudio waliotembelewa na Mama Kinara", columns1, false],
-        [3, "mm-3", "Idadi ya wateja wa PMTCT waliounganishwa kwenye vikundi vya msaada wa kisaikolojia (PSG)", columns1, false],
+        [3, "mm-3", "Idadi ya wateja wa PMTCT waliounganishwa kwa mara ya kwanza kwenye vikundi vya msaada wa kisaikolojia (PSG)", columns1, false],
         [4, "mm-4", "Idadi ya wateja wa PMTCT waliounganishwa kwenye vikundi vya ujasiriamali (IGA) ili kukuza kipato", columns1, false],
         [5, "mm-5", "Idadi ya wateja wa PMTCT walioelimishwa na Mama Kinara", columns1, false],
         [6, "mm-6", "Idadi ya wateja wa Mama Kinara waliopewa rufaa kwenda kituoni kupata huduma", columns1, false],
-        [7, "mm-7", "Idadi ya watoto waliozaliwa na wanamama wanaoishi na VVU waliofuatiliwa na Mama Kinara", birthColumns, true],
+        [7, "mm-7", "Idadi ya watoto waliozaliwa mwezi huu wenye hali ya “Yupo hai” kwa akina mama wanaoishi na VVU wanaofuatiliwa na Mama Kinara", birthColumns, true],
         ["a", "mm-7-boys", "Wavulana", birthBoyColumns, false],
         ["b", "mm-7-girls", "Wasichana", birthGirlColumns, false],
         [8, "mm-8", "Idadi ya Watoto waliofuatiliwa kufika kituoni kwa ukusanyaji wa DBS – Umri wa Wiki 6", columns4, true],
@@ -117,7 +117,7 @@
         ["a", "mm-10-positive", "Chanya", columns10, false],
         ["b", "mm-10-negative", "Hasi", columns10, false],
         [11, "mm-11", "Idadi ya wateja wa PMTCT waliokosa miadi au kupotea (MissApp/IIT) na kufuatiliwa na Mama Kinara", adultColumns, true],
-        ["a", "mm-11-returned", "Amerudi kwenye huduma", adultColumns, false],
+        ["a", "mm-11-returned", "Waliorejea kwenye huduma kwa mara ya kwanza mwezi huu (kwa tarehe ya kurudi)", adultColumns, false],
         ["b", "mm-11-agreed", "Amekubali kurudi — bado hajarudi", adultColumns, false],
         ["c", "mm-11-refused", "Amekataa kurudi", adultColumns, false],
         ["d", "mm-11-not-found", "Hajapatikana (amesafiri / nyingine)", adultColumns, false],
@@ -189,6 +189,11 @@
                     cell.title = "Haipatikani / Unavailable";
                 }
             });
+            if (values["mm-19-missing-records"] > 0 && typeof values["mm-19"] === "number") {
+                const note = document.createElement("small");
+                note.textContent = " Jumla inajumuisha takwimu halali pekee. Baadhi ya takwimu za rufaa si sahihi.";
+                document.getElementById("mm-19").closest("tr").querySelector("th").appendChild(note);
+            }
             if (values["query-errors"] > 0) {
                 const error = document.getElementById("report_error");
                 error.hidden = false;

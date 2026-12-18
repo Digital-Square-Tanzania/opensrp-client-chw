@@ -22,6 +22,8 @@ import java.util.Map;
 /** Monthly Mama Kinara workbook, using the same direct-query pipeline as Harm Reduction reports. */
 public class MotherMentorReportObject extends ReportObject {
     private int failedQueries;
+    // Match the dashboard's East Africa reporting day even on a device in another time zone.
+    private static final String TODAY = "date('now', '+3 hours')";
     private static final String NOT_CAPTURED = "—";
     private static final String LEGACY_SERVICE = "MotherMentor Services";
     private static final String PRIMARY_ENROLLMENT_EVENT = "Mother Mentor Enrollment";
@@ -58,7 +60,7 @@ public class MotherMentorReportObject extends ReportObject {
         for (String topic : new String[]{"hiv", "syphilis", "hepatitis-b"}) putUnavailable(result, "mm-13-" + topic);
 
         putMotherVisitIndicators(result);
-        putClientIndicator(result, "mm-3", DBConstants.KEY.HAS_BEEN_LINKED_TO_PSYCHOSOCIAL_SUPPORT_GROUP);
+        putFirstServices(result);
         putClientIndicator(result, "mm-4", DBConstants.KEY.HAS_BEEN_LINKED_TO_IGA_GROUP);
         putClientIndicator(result, "mm-5", DBConstants.KEY.EDUCATION_PROVIDED);
         putLiveBirths(result);
@@ -99,58 +101,80 @@ public class MotherMentorReportObject extends ReportObject {
     }
 
     String buildLiveBirthsQuery() {
-        String type = Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES;
-        String visitedMothers = "SELECT DISTINCT v.base_entity_id FROM visits v WHERE "
-                + finalizedVisitInMonth(type) + " AND " + notVoided()
-                + " AND " + primaryAt(serviceDate(), PRIMARY_ENROLLMENT_EVENTS)
-                + " AND " + hasDetail(DBConstants.KEY.ATTENDANCE_TYPE, "d.details IN ('new', 'repeat')");
-        String delivery = normalizeDate(detail(DBConstants.KEY.MAMA_TAREHE_KUJIFUNGUA));
-        String count = detail(MotherMentorDeliveryChildren.COUNT);
-        String enrollment = detail(DBConstants.KEY.MAMA_ENROLLMENT_ID);
-        // Select mothers by visit month and use actual delivery dates for the month-end cutoff.
-        String visits = "WITH visited_mothers AS (" + visitedMothers + "), ranked AS (SELECT v.*, "
-                + "row_number() OVER (PARTITION BY v.base_entity_id, coalesce(nullif(" + enrollment + ", ''), "
-                + delivery + ") ORDER BY " + serviceDate() + ", v.visit_date, v.visit_id) AS delivery_row"
-                + " FROM visits v JOIN visited_mothers m ON m.base_entity_id = v.base_entity_id"
-                + " WHERE v.visit_type = '" + type + "' AND v.processed = 1 AND " + notVoided()
-                + " AND " + detail(DBConstants.KEY.MAMA_PREGNANCY_OUTCOME) + " IN ('delivered', 'preterm')"
-                + " AND coalesce(" + detail(DBConstants.KEY.MAMA_CARRIED_DELIVERY) + ", '') <> 'true'"
-                + " AND " + validDate(delivery) + " AND " + delivery + " <= " + serviceDate()
-                + " AND " + delivery + " < date('" + monthStart() + "', '+1 month')"
-                + " AND " + validDate(serviceDate()) + ")";
-        StringBuilder births = new StringBuilder();
-        for (int number = 1; number <= MotherMentorDeliveryChildren.MAX_COUNT; number++) {
-            if (number > 1) births.append(" UNION ALL ");
-            String status = detail(MotherMentorDeliveryChildren.observationKey(number, DBConstants.KEY.MAMA_CHILD_STATUS));
-            if (number == 1) {
-                status = "CASE WHEN " + detail(MotherMentorDeliveryChildren.SECTIONS) + " = 'true' THEN " + status
-                        + " ELSE " + detail(DBConstants.KEY.MAMA_CHILD_STATUS) + " END";
-            }
-            births.append("SELECT ").append(detail(MotherMentorDeliveryChildren.observationKey(
-                            number, MotherMentorDeliveryChildren.SEX))).append(" AS sex FROM ranked v")
-                    .append(" WHERE v.delivery_row = 1")
-                    .append(" AND ").append(status).append(" IN ('alive', 'deceased')");
-            if (number > 1) births.append(" AND CAST(").append(count).append(" AS INTEGER) >= ").append(number);
+        String recorded = detail(DBConstants.KEY.MAMA_TAREHE_KUJIFUNGUA);
+        String dob = normalizeDate("coalesce(nullif(" + recorded + ", ''), "
+                + detail(DBConstants.KEY.MAMA_ENROLLMENT_CHILD_DOB) + ")");
+        String outcome = detail(DBConstants.KEY.MAMA_PREGNANCY_OUTCOME);
+        String visits = completedVisits(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES)
+                + ", cards AS (SELECT v.*, " + dob + " AS dob, "
+                + "nullif(" + detail(DBConstants.KEY.MAMA_ENROLLMENT_ID) + ", '') AS enrollment, "
+                + detail(MotherMentorDeliveryChildren.COUNT) + " AS child_count, "
+                + detail(MotherMentorDeliveryChildren.SECTIONS) + " AS sections, "
+                + "CASE WHEN " + detail(DBConstants.KEY.MAMA_CARRIED_DELIVERY) + " = 'true' THEN 0"
+                + " WHEN " + outcome + " IN ('delivered','preterm') OR "
+                + detail(DBConstants.KEY.MAMA_FIRST_ENROLLMENT_DELIVERY) + " = 'true' THEN 2"
+                + " WHEN NOT " + answered(outcome) + " AND " + answered(recorded) + " THEN 1"
+                + " ELSE 0 END AS evidence FROM services v WHERE "
+                + detail(DBConstants.KEY.ATTENDANCE_TYPE) + " IN ('new','repeat'))";
+        // Only an original delivery can introduce children. Later cards can correct their status.
+        return visits + ", children AS (" + deliveryChildren() + "), deliveries AS ("
+                + "SELECT *, row_number() OVER (PARTITION BY base_entity_id, episode"
+                + " ORDER BY evidence DESC, service_date DESC, visit_date DESC, visit_id DESC) AS rn"
+                + " FROM children WHERE child_no = 1 AND evidence > 0 AND status IS NOT NULL),"
+                + " latest AS (SELECT c.status, coalesce(nullif(c.sex,''), o.sex) AS sex,"
+                + " row_number() OVER (PARTITION BY c.base_entity_id, c.episode, c.child_no"
+                + " ORDER BY c.service_date DESC, c.visit_date DESC, c.visit_id DESC) AS rn"
+                + " FROM deliveries d JOIN children o ON o.visit_id = d.visit_id"
+                + " JOIN children c ON c.base_entity_id = d.base_entity_id AND c.episode = d.episode"
+                + " AND c.dob = d.dob AND c.child_no = o.child_no WHERE d.rn = 1 AND " + inMonth("d.dob")
+                + " AND o.status IN ('alive','deceased','stillbirth')"
+                + " AND c.status IN ('alive','deceased','stillbirth'))"
+                + " SELECT count(*) AS total, count(CASE WHEN sex = 'male' THEN 1 END) AS male_total,"
+                + " count(CASE WHEN sex = 'female' THEN 1 END) AS female_total"
+                + " FROM latest WHERE rn = 1 AND status = 'alive'";
+    }
+
+    private String deliveryChildren() {
+        List<String> slots = new ArrayList<>();
+        for (int n = 1; n <= MotherMentorDeliveryChildren.MAX_COUNT; n++) {
+            slots.add("SELECT v.base_entity_id, v.visit_id, v.visit_date, v.service_date, v.dob, v.evidence,"
+                    + " coalesce(enrollment, 'dob:' || dob) AS episode, " + n + " AS child_no, "
+                    + childDetail(n, DBConstants.KEY.MAMA_CHILD_STATUS) + " AS status, "
+                    + childDetail(n, MotherMentorDeliveryChildren.SEX) + " AS sex FROM cards v WHERE "
+                    + validDate("dob") + " AND dob <= service_date"
+                    + (n == 1 ? "" : " AND sections = 'true' AND (coalesce(child_count,'') NOT GLOB '[1-4]'"
+                            + " OR CAST(child_count AS INTEGER) >= " + n + ")"));
         }
-        return visits + ", births AS (" + births + ") SELECT count(*) AS total,"
-                + " count(CASE WHEN sex = 'male' THEN 1 END) AS male_total,"
-                + " count(CASE WHEN sex = 'female' THEN 1 END) AS female_total FROM births";
+        return android.text.TextUtils.join(" UNION ALL ", slots);
+    }
+
+    private static String childDetail(int number, String key) {
+        String section = detail(MotherMentorDeliveryChildren.observationKey(number, key));
+        return number == 1 ? "CASE WHEN sections = 'true' THEN " + section
+                + " ELSE " + detail(key) + " END" : section;
     }
 
     private void putPartnerReferralIndicator(JSONObject result) throws JSONException {
-        String answer = partnerValue(DBConstants.KEY.PARTNER_TESTING_REFERRAL_GIVEN);
-        String phase = partnerValue(DBConstants.KEY.PARTNER_FOLLOW_UP_PHASE);
-        String visits = "SELECT * FROM (" + partnerReportVisits() + ") v WHERE "
-                + partnerValue(DBConstants.KEY.PARTNER_FOLLOW_UP_SCHEMA) + " = '3' AND ("
-                + phase + " = 'referral' OR (" + phase + " = 'tracing' AND "
-                + partnerValue(DBConstants.KEY.FOLLOW_UP_STATUS) + " = 'found' AND "
-                + partnerValue(DBConstants.KEY.PARTNER_FACILITY_AGREEMENT) + " = 'agreed'))";
-        Integer missing = missingRecords(visits, inMonth("v.service_date"), answer + " IN ('yes', 'no')");
+        String visits = completedVisits(MotherMentorFollowUpType.PARTNER.getEventType())
+                + ", partners AS (SELECT v.*, " + detail(DBConstants.KEY.FOLLOW_UP_STATUS) + " AS status, "
+                + detail(DBConstants.KEY.PARTNER_FOLLOW_UP_PHASE) + " AS phase, "
+                + detail(DBConstants.KEY.PARTNER_FACILITY_AGREEMENT) + " AS agreement, "
+                + detail(DBConstants.KEY.PARTNER_LINKAGE_ID) + " AS linkage, "
+                + detail(DBConstants.KEY.PARTNER_TESTING_REFERRAL_GIVEN) + " AS given FROM services v),"
+                + " referrals AS (SELECT v.*, (v.status = 'found' OR (NOT " + answered("v.status")
+                + " AND v.phase = 'referral' AND " + answered("v.linkage")
+                + " AND EXISTS (SELECT 1 FROM partners t WHERE t.base_entity_id = v.base_entity_id"
+                + " AND t.linkage = v.linkage AND t.status = 'found' AND t.agreement = 'agreed'"
+                + " AND t.service_date <= v.service_date))) AS verified FROM partners v WHERE "
+                + inMonth("v.service_date") + ") ";
+        Integer missing = missingRecords(visits, "referrals",
+                "v.phase = 'referral' OR (v.phase = 'tracing' AND v.agreement = 'agreed')",
+                "v.given = 'no' OR (v.given = 'yes' AND v.verified)");
         if (missing != null) result.put("mm-12-missing-records", missing);
-        String referred = "SELECT * FROM (" + visits + ") v WHERE "
-                + inMonth("v.service_date") + " AND " + answer + " = 'yes'";
-        putDemographicIndicator(result, "mm-12", demographicQuery(
-                serviceClientSource(firstClientVisit(referred), true), 180, Integer.MAX_VALUE));
+        String referred = "SELECT base_entity_id, min(service_date) AS service_date"
+                + " FROM referrals WHERE verified AND given = 'yes' GROUP BY base_entity_id";
+        putDemographicIndicator(result, "mm-12", visits + demographicQuery(
+                serviceClientSource(referred, true), 180, Integer.MAX_VALUE, true));
     }
 
     private void putPartnerEducationIndicators(JSONObject result) throws JSONException {
@@ -304,23 +328,6 @@ public class MotherMentorReportObject extends ReportObject {
                 + DBConstants.KEY.VISIT_ID + "))))";
     }
 
-    private static String laterVisit() {
-        return "(n.service_date > v.service_date OR (n.service_date = v.service_date AND"
-                + " (coalesce(CAST(n."
-                + DBConstants.KEY.VISIT_DATE
-                + " AS INTEGER), 0) > coalesce(CAST(v."
-                + DBConstants.KEY.VISIT_DATE
-                + " AS INTEGER), 0) OR (coalesce(CAST(n."
-                + DBConstants.KEY.VISIT_DATE
-                + " AS INTEGER), 0) = coalesce(CAST(v."
-                + DBConstants.KEY.VISIT_DATE
-                + " AS INTEGER), 0) AND n."
-                + DBConstants.KEY.VISIT_ID
-                + " > v."
-                + DBConstants.KEY.VISIT_ID
-                + "))))";
-    }
-
     private void putUnavailable(JSONObject result, String key) throws JSONException {
         for (String column : RESULT_COLUMNS) {
             if (!"unclassified".equals(column)) {
@@ -363,16 +370,18 @@ public class MotherMentorReportObject extends ReportObject {
     }
 
     private String demographicQuery(String source, int minimumMonths, int maximumMonths) {
-        return demographicQuery(source, minimumMonths, maximumMonths, "client_id");
+        return demographicQuery(source, minimumMonths, maximumMonths, false);
     }
 
     private String demographicQuery(
-            String source, int minimumMonths, int maximumMonths, String countIdentity) {
+            String source, int minimumMonths, int maximumMonths, boolean includeUnclassified) {
+        String countIdentity = "client_id";
         // Respect each workbook row's applicable age bands; expose unknown/out-of-band clients.
         String ageRange = "age_months >= " + minimumMonths + " AND age_months < " + maximumMonths;
         String eligible = ageRange + " AND " + DBConstants.KEY.GENDER + " IN ('male', 'female')";
         StringBuilder sql = new StringBuilder("SELECT ");
-        appendCount(sql, eligible, "total", countIdentity);
+        // Dashboard totals include eligible events even when the age/sex breakdown is incomplete.
+        appendCount(sql, includeUnclassified ? "1" : eligible, "total", countIdentity);
         sql.append(", ");
         appendCount(sql, "NOT coalesce((" + eligible + "), 0)", "unclassified", countIdentity);
         for (String sex : SEXES) {
@@ -494,27 +503,38 @@ public class MotherMentorReportObject extends ReportObject {
                 + date;
     }
 
-    private String iitAt(String date) {
-        return "EXISTS (SELECT 1 FROM ec_mothermentor_enroll_it i WHERE i."
-                + DBConstants.KEY.BASE_ENTITY_ID
-                + " = v."
-                + DBConstants.KEY.BASE_ENTITY_ID
-                + ") AND "
-                + enrollmentDate("v." + DBConstants.KEY.BASE_ENTITY_ID, "Mother Mentor Enroll IIT")
-                + " <= "
-                + date;
+    /** Resolve edits before dropping voids so an older copy cannot revive a cancelled form. */
+    private String completedVisits(String type) {
+        // The device stores the revision time in updated_at. Older SQLite builds lack JSON1.
+        return "WITH ranked AS (SELECT v.rowid AS local_id, row_number() OVER ("
+                + "PARTITION BY base_entity_id, coalesce(nullif(form_submission_id,''), visit_id)"
+                + " ORDER BY updated_at DESC, visit_date DESC, visit_id DESC) AS revision"
+                + " FROM visits v WHERE v.visit_type = '" + type + "' AND v.processed = 1 AND "
+                + answered("v.base_entity_id") + "), completed AS (SELECT v.base_entity_id, v.visit_id,"
+                + " v.visit_date, " + serviceDate() + " AS service_date FROM ranked r"
+                + " JOIN visits v ON v.rowid = r.local_id WHERE r.revision = 1 AND " + notVoided()
+                + "), services AS (SELECT * FROM completed WHERE " + validDate("service_date")
+                + " AND service_date <= " + TODAY + ") ";
     }
 
-    private String childEidAt(String date) {
-        return "EXISTS (SELECT 1 FROM ec_mothermentor_enroll_child_eid c WHERE c."
-                + DBConstants.KEY.BASE_ENTITY_ID
-                + " = v."
-                + DBConstants.KEY.BASE_ENTITY_ID
-                + ") AND "
-                + enrollmentDate(
-                        "v." + DBConstants.KEY.BASE_ENTITY_ID, "Mother Mentor Enroll Child Eid")
-                + " <= "
-                + date;
+    private void putFirstServices(JSONObject result) throws JSONException {
+        String visits = completedVisits(Constants.EVENT_TYPE.MOTHER_MENTOR_SERVICES);
+        String firstNew = "SELECT v.base_entity_id, min(v.service_date) AS service_date"
+                + " FROM services v WHERE " + detail(DBConstants.KEY.ATTENDANCE_TYPE) + " = 'new'"
+                + " AND " + enrollmentDate("v.base_entity_id", PRIMARY_ENROLLMENT_EVENTS) + " <= v.service_date"
+                + " GROUP BY v.base_entity_id, trim(coalesce(" + detail(DBConstants.KEY.MAMA_ENROLLMENT_ID) + ", ''))";
+        String firstLink = "SELECT v.base_entity_id, min(v.service_date) AS service_date"
+                + " FROM services v WHERE " + detail(DBConstants.KEY.HAS_BEEN_LINKED_TO_PSYCHOSOCIAL_SUPPORT_GROUP)
+                + " = 'yes' GROUP BY v.base_entity_id";
+        putDemographicIndicator(result, "mm-1", visits + firstInMonth(firstNew, 120));
+        putDemographicIndicator(result, "mm-3", visits + firstInMonth(firstLink, 120));
+    }
+
+    // Filter first dates only after considering all history, then count a client once per month.
+    private String firstInMonth(String firstDates, int minimumMonths) {
+        String clients = "SELECT base_entity_id, min(service_date) AS service_date FROM (" + firstDates
+                + ") WHERE " + inMonth("service_date") + " GROUP BY base_entity_id";
+        return demographicQuery(serviceClientSource(clients, false), minimumMonths, Integer.MAX_VALUE, true);
     }
 
     private void putMotherVisitIndicators(JSONObject result) throws JSONException {
@@ -528,7 +548,6 @@ public class MotherMentorReportObject extends ReportObject {
                 + " AND NOT EXISTS (SELECT 1 FROM (" + newClients + ") n WHERE n.base_entity_id = r.base_entity_id)";
         String referrals = "SELECT * FROM (" + visits + ") WHERE attendance_type IN ('new', 'repeat')"
                 + " AND " + answered("referral_services") + " AND trim(referral_services) NOT IN ('[]', '{}')";
-        putMotherVisitIndicator(result, "mm-1", newClients);
         putMotherVisitIndicator(result, "mm-2", returning);
         putMotherVisitIndicator(result, "mm-6", referrals);
     }
@@ -540,112 +559,97 @@ public class MotherMentorReportObject extends ReportObject {
     private void putChildTestIndicator(JSONObject result, int indicator, String stage,
             int minimumMonths, int maximumMonths) throws JSONException {
         String key = "mm-" + indicator;
-        String samples = "SELECT v.* FROM (" + childTestVisits() + ") v WHERE v.test_stage = '" + stage
-                + "' AND v.tested = 'yes' AND " + validDate("v.service_date")
-                + " AND " + validDate("v.test_date") + " AND v.test_date <= v.service_date"
-                + " AND " + inMonth("v.test_date");
-        if (indicator == 10) samples += " AND v.test_result IN ('positive', 'negative')";
-        String unique = "SELECT v.* FROM (" + samples + ") v WHERE NOT EXISTS (SELECT 1 FROM ("
-                + samples + ") n WHERE n.base_entity_id = v.base_entity_id AND " + laterVisit() + ")";
-        String demographics = "SELECT v.*, v.base_entity_id AS client_id, lower(trim(m.gender)) AS gender, "
-                + ageInMonths("v.test_date") + " AS age_months FROM (" + unique
-                + ") v LEFT JOIN ec_family_member m ON m.base_entity_id = v.base_entity_id";
-        putDemographicIndicator(result, key, demographicQuery(demographics, minimumMonths, maximumMonths));
+        String visits = childTestVisits()
+                + ", samples AS (SELECT v.*, row_number() OVER (PARTITION BY base_entity_id"
+                + " ORDER BY test_date, service_date DESC, visit_date DESC, visit_id DESC) AS sample_no"
+                + " FROM tests v WHERE test_stage = '" + stage + "' AND tested = 'yes'"
+                + " AND " + validDate("test_date") + " AND test_date <= service_date) ";
+        String first = "SELECT base_entity_id, test_date AS service_date, test_result FROM samples"
+                + " WHERE sample_no = 1 AND " + inMonth("test_date");
+        String demographics = serviceClientSource(first, false);
+        putDemographicIndicator(result, key, visits + demographicQuery(
+                demographics, minimumMonths, maximumMonths, true));
         String[][] breakdown = indicator == 10
                 ? new String[][]{{"positive", "test_result = 'positive'"}, {"negative", "test_result = 'negative'"}}
                 : new String[][]{{"boys", "gender = 'male'"}, {"girls", "gender = 'female'"}};
         for (String[] row : breakdown) {
-            putDemographicIndicator(result, key + "-" + row[0], demographicQuery(
-                    "SELECT * FROM (" + demographics + ") WHERE " + row[1], minimumMonths, maximumMonths));
+            putDemographicIndicator(result, key + "-" + row[0], visits + demographicQuery(
+                    "SELECT * FROM (" + demographics + ") WHERE " + row[1], minimumMonths, maximumMonths, true));
+        }
+        if (indicator == 10 && result.opt("mm-10") instanceof Number
+                && result.opt("mm-10-positive") instanceof Number && result.opt("mm-10-negative") instanceof Number) {
+            result.put("mm-10-missing-records", result.getInt("mm-10")
+                    - result.getInt("mm-10-positive") - result.getInt("mm-10-negative"));
         }
     }
 
     private String childTestVisits() {
-        MotherMentorFollowUpType type = MotherMentorFollowUpType.CHILD_EID;
-        String current = "v.visit_type = '" + type.getEventType() + "'";
-        String returnFlow = detail(DBConstants.KEY.MTOTO_RETURN_FLOW) + " = '1'";
+        String returnFlow = answered(detail(DBConstants.KEY.MAMA_HEI_TEST_DONE));
         String stage = "CASE " + detail(DBConstants.KEY.CHILD_EID_TEST_TYPE)
                 + " WHEN 'six_weeks' THEN 'week_6' WHEN 'wiki6' THEN 'week_6' WHEN 'week_6' THEN 'week_6'"
                 + " WHEN 'nine_months' THEN 'month_9' WHEN 'miezi9' THEN 'month_9' WHEN 'month_9' THEN 'month_9'"
                 + " WHEN 'eighteen_months' THEN 'month_18' WHEN 'miezi18' THEN 'month_18' WHEN 'month_18' THEN 'month_18' END";
-        return "SELECT v.*, " + serviceDate() + " AS service_date, " + stage + " AS test_stage, "
+        return completedVisits(MotherMentorFollowUpType.CHILD_EID.getEventType())
+                + ", tests AS (SELECT v.*, " + stage + " AS test_stage, "
                 + "CASE WHEN " + returnFlow + " THEN " + detail(DBConstants.KEY.MAMA_HEI_TEST_DONE)
                 + " ELSE " + detail(DBConstants.KEY.CHILD_EID_FINAL_HIV_TEST_DONE) + " END AS tested, "
                 + normalizeDate("CASE WHEN " + returnFlow + " THEN " + detail(DBConstants.KEY.MAMA_HEI_TEST_DATE)
                     + " ELSE " + detail(DBConstants.KEY.CHILD_EID_FINAL_HIV_TEST_DATE) + " END") + " AS test_date, "
                 + "CASE WHEN " + returnFlow + " THEN " + detail(DBConstants.KEY.MAMA_HEI_TEST_RESULT)
                 + " ELSE " + detail(DBConstants.KEY.CHILD_EID_FINAL_HIV_RESULT) + " END AS test_result"
-                + " FROM visits v WHERE v.processed = 1 AND ((" + current + " AND "
-                + detail(DBConstants.KEY.FOLLOW_UP_STATUS) + " = 'found')"
-                + " OR (v.visit_type = '" + LEGACY_SERVICE + "' AND "
-                + answered(detail(DBConstants.KEY.CHILD_EID_TEST_TYPE)) + "))"
-                + " AND " + childEidAt(serviceDate()) + " AND " + notVoided();
+                + " FROM services v WHERE " + detail(DBConstants.KEY.FOLLOW_UP_STATUS) + " = 'found'"
+                + " AND " + detail(DBConstants.KEY.CHILD_EID_ARRIVED_AT_FACILITY) + " = 'yes')";
     }
 
     private static String notVoided() {
-        return "instr(coalesce(v.visit_json, ''), '\""
-                + DBConstants.KEY.EVENT_VOIDED + "\":true') = 0";
-    }
-
-    private static String workflowAnswer(
-            MotherMentorFollowUpType type, String legacyKey, String currentAnswer) {
-        // Select by encounter contract, not COALESCE: missing new answers must not fall back
-        // to stale fields from a different workflow.
-        return "CASE WHEN v."
-                + DBConstants.KEY.VISIT_TYPE
-                + " = '"
-                + type.getEventType()
-                + "' THEN "
-                + currentAnswer
-                + " ELSE "
-                + detail(legacyKey)
-                + " END";
+        String json = "replace(replace(replace(replace(lower(coalesce(v.visit_json,'')),"
+                + " ' ', ''), char(9), ''), char(10), ''), char(13), '')";
+        return "instr(" + json + ", '\"" + DBConstants.KEY.EVENT_VOIDED + "\":true') = 0"
+                + " AND " + json + " NOT GLOB '*\"datedeleted\":\"[0-9]*'"
+                + " AND " + json + " NOT GLOB '*\"datedeleted\":[1-9]*'";
     }
 
     private void putTracingIndicators(JSONObject result) throws JSONException {
-        MotherMentorFollowUpType type = MotherMentorFollowUpType.MOTHER_IIT;
-        String status = workflowAnswer(type, DBConstants.KEY.IIT_TRACING_OUTCOME,
-                detail(DBConstants.KEY.FOLLOW_UP_STATUS));
-        String reason = detail(DBConstants.KEY.IIT_NOT_FOUND_REASON);
-        String agreement = detail(DBConstants.KEY.IIT_RETURN_AGREEMENT);
-        String returned = workflowAnswer(type, DBConstants.KEY.RETURNED_TO_ART,
-                detail(DBConstants.KEY.RETURNED_TO_FACILITY));
-        String returnDate = normalizeDate(workflowAnswer(type, DBConstants.KEY.ART_RETURN_DATE,
-                detail(DBConstants.KEY.FACILITY_RETURN_DATE)));
-        String missed = normalizeDate(detail(DBConstants.KEY.IIT_MISSED_APPOINTMENT_DATE));
-        String returnState = detail(DBConstants.KEY.IIT_RETURN_STATE);
-        String legacy = "v.visit_type = '" + LEGACY_SERVICE + "'";
-        String outcome = "CASE WHEN (" + legacy + " OR (" + status + " = 'found' AND "
-                + returnState + " = 'referred')) AND " + returned + " = 'yes' AND " + inMonth(returnDate)
-                + " AND " + returnDate + " <= " + serviceDate() + " AND (NOT coalesce("
-                + validDate(missed) + ", 0) OR " + returnDate + " >= " + missed + ") THEN 'returned'"
-                + " WHEN " + status + " = 'found' AND ((" + returnState + " = 'none' AND "
-                + agreement + " = 'agreed') OR (" + returnState + " = 'referred' AND "
-                + returned + " = 'no')) THEN 'agreed'"
-                + " WHEN (" + status + " = 'found' AND " + agreement + " = 'refused')"
-                + " OR " + status + " IN ('refused_return', 'refused') THEN 'refused'"
-                + " WHEN (" + status + " = 'not_found' AND " + reason + " = 'deceased')"
-                + " OR " + status + " = 'deceased' THEN 'died'"
-                + " WHEN (" + status + " = 'not_found' AND " + reason + " IN ('moved_facility', 'moved_area'))"
-                + " OR " + status + " IN ('transferred', 'transferred_facility') THEN 'transferred'"
-                + " WHEN " + status + " = 'lost_to_follow_up' OR (" + status + " = 'not_found' AND ("
-                + legacy + " OR " + reason + " IN ('travelled', 'other'))) THEN 'not-found'"
-                + " ELSE NULL END";
-        String visits = "SELECT v.*, " + serviceDate() + " AS service_date, " + outcome
-                + " AS outcome FROM visits v WHERE " + finalizedVisitInMonth(LEGACY_SERVICE, type.getEventType())
-                + " AND " + iitAt(serviceDate()) + " AND " + notVoided()
-                + " AND (" + workflowAnswer(type, DBConstants.KEY.IIT_TRACING_VISIT, "'yes'") + " = 'yes')";
-        String latest = "WITH tracing AS (" + visits + "), latest AS (SELECT v.* FROM tracing v"
-                + " WHERE NOT EXISTS (SELECT 1 FROM tracing n WHERE n.base_entity_id = v.base_entity_id"
-                + " AND " + laterVisit() + ")) ";
+        String tracing = completedVisits(MotherMentorFollowUpType.MOTHER_IIT.getEventType())
+                + ", tracing AS (SELECT v.*, " + detail(DBConstants.KEY.FOLLOW_UP_STATUS) + " AS status, "
+                + detail(DBConstants.KEY.IIT_NOT_FOUND_REASON) + " AS reason, "
+                + detail(DBConstants.KEY.IIT_RETURN_AGREEMENT) + " AS agreement, "
+                + detail(DBConstants.KEY.IIT_RETURN_STATE) + " AS return_state, "
+                + detail(DBConstants.KEY.RETURNED_TO_FACILITY) + " AS returned, "
+                + normalizeDate(detail(DBConstants.KEY.FACILITY_RETURN_DATE)) + " AS return_date, "
+                + normalizeDate(detail(DBConstants.KEY.IIT_MISSED_APPOINTMENT_DATE)) + " AS missed"
+                + " FROM services v WHERE " + answered(detail(DBConstants.KEY.FOLLOW_UP_STATUS)) + ") ";
+        String confirmed = "returned = 'yes' AND " + validDate("return_date")
+                + " AND return_date <= service_date AND (NOT coalesce("
+                + validDate("missed") + ", 0) OR return_date >= missed)";
+        // A return can be documented in a later month. A subsequent trace cannot erase it.
+        String returns = "SELECT base_entity_id, min(return_date) AS service_date FROM tracing WHERE "
+                + confirmed + " GROUP BY base_entity_id";
+        putDemographicIndicator(result, "mm-11-returned", tracing + firstInMonth(returns, 180));
+
+        String outcome = "CASE WHEN " + confirmed + " THEN 'returned'"
+                + " WHEN status = 'found' AND ((return_state = 'none' AND agreement = 'agreed')"
+                + " OR (return_state = 'referred' AND returned = 'no')) THEN 'agreed'"
+                + " WHEN (status = 'found' AND agreement = 'refused')"
+                + " OR status IN ('refused_return', 'refused') THEN 'refused'"
+                + " WHEN (status = 'not_found' AND reason = 'deceased') OR status = 'deceased' THEN 'died'"
+                + " WHEN (status = 'not_found' AND reason IN ('moved_facility', 'moved_area'))"
+                + " OR status IN ('transferred', 'transferred_facility') THEN 'transferred'"
+                + " WHEN status = 'lost_to_follow_up' OR (status = 'not_found' AND reason IN ('travelled', 'other'))"
+                + " THEN 'not-found' END";
+        String latest = tracing + ", monthly AS (SELECT v.*, " + outcome + " AS outcome,"
+                + " row_number() OVER (PARTITION BY base_entity_id ORDER BY service_date DESC,"
+                + " visit_date DESC, visit_id DESC) AS rn FROM tracing v WHERE " + inMonth("service_date")
+                + "), latest AS (SELECT * FROM monthly WHERE rn = 1) ";
         Integer missing = missingRecords(latest, "latest", "1 = 1", "v.outcome IS NOT NULL");
         if (missing != null) result.put("mm-11-missing-records", missing);
-        String classified = "SELECT * FROM latest WHERE outcome IS NOT NULL";
         putDemographicIndicator(result, "mm-11", latest + demographicQuery(
-                serviceClientSource(classified, false), 180, Integer.MAX_VALUE));
+                serviceClientSource("SELECT * FROM latest", false), 180, Integer.MAX_VALUE, true));
         for (String row : TRACING_OUTCOMES) {
+            if ("returned".equals(row)) continue;
+            String source = "SELECT * FROM latest WHERE outcome = '" + row + "'";
             putDemographicIndicator(result, "mm-11-" + row, latest + demographicQuery(
-                    serviceClientSource(classified + " AND outcome = '" + row + "'", false), 180, Integer.MAX_VALUE));
+                    serviceClientSource(source, false), 180, Integer.MAX_VALUE));
         }
     }
 
@@ -709,7 +713,8 @@ public class MotherMentorReportObject extends ReportObject {
         result.put(key + "-missing-records", value(counts, "missing"));
         result.put(
                 key + "-known-total", value(counts, "male_total") + value(counts, "female_total"));
-        if (value(counts, "missing") > 0) return;
+        // Outreach counts use the known subtotal and flag malformed counters in the report.
+        if (value(counts, "missing") > 0 && !"mm-19".equals(key)) return;
         result.put(key, value(counts, "male_total") + value(counts, "female_total"));
         result.put(key + "-male-total", value(counts, "male_total"));
         result.put(key + "-female-total", value(counts, "female_total"));
@@ -764,22 +769,21 @@ public class MotherMentorReportObject extends ReportObject {
                                 + DBConstants.KEY.REFERRED_FEMALE
                                 + "')",
                         Collections.singletonList("total"));
+        String referralSessions = sessions + " AND service_date <= " + TODAY;
         if (schema != null && value(schema, "total") == 2) {
             putAggregateIndicator(
                     result,
                     "mm-19",
                     aggregateQuery(
-                            "SELECT "
-                                    + DBConstants.KEY.REFERRED_MALE
-                                    + " AS male, "
-                                    + DBConstants.KEY.REFERRED_FEMALE
-                                    + " AS female FROM ("
-                                    + sessions
+                            "SELECT coalesce(nullif(trim(" + DBConstants.KEY.REFERRED_MALE
+                                    + "), ''), '0') AS male, coalesce(nullif(trim(" + DBConstants.KEY.REFERRED_FEMALE
+                                    + "), ''), '0') AS female FROM ("
+                                    + referralSessions
                                     + ")"));
         } else if (schema != null) {
             Map<String, Integer> existing =
                     query(
-                            "SELECT COUNT(*) AS total FROM (" + sessions + ")",
+                            "SELECT COUNT(*) AS total FROM (" + referralSessions + ")",
                             Collections.singletonList("total"));
             if (existing != null && value(existing, "total") == 0) {
                 result.put("mm-19", 0);
